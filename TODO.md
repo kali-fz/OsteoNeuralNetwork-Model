@@ -416,10 +416,20 @@ is the guard working, not an obstacle to route around.
       owner reviews on a phone), export as LabelMe against the 256px preprocessed image
       so `load_annotation` reads it unchanged. Refuse edits once `batch_id IS NOT NULL`,
       or an exported row could be trained on twice.
-- [ ] **Feature 6: automation.** Active-learning queue order, hard-negative harvesting of
-      the site's own false positives, flip-consistency self-supervision — that last one
-      needs no labels, so it trains on the 1,879 normal films that have no supervision
-      today, which is where the false-positive problem lives.
+- [ ] **Feature 6: automation.** Active-learning queue order, and hard-negative
+      harvesting of the site's own false positives so its mistakes become training data
+      with no human in the loop.
+
+      Flip-consistency self-supervision is also listed here, but **on a weaker argument
+      than was first written down.** The claim was that it trains on 1,879 normal films
+      "that have no supervision today". That is wrong: normals *are* supervised by the
+      lesion loss. `LesionSupervisionLoss` runs BCE on every film against an all-zero
+      target and restricts Dice to lesion-bearing ones, and says so
+      (`src/onnm/losses.py:243-246`) — a normal film is explicitly taught "there is no
+      lesion anywhere here", which is the exact lesson the joint false positives need.
+      Flip-consistency remains a reasonable equivariance regulariser (the map of a
+      mirrored film should be the mirrored map) but it is an incremental one, not an
+      untapped source of supervision, and should be ranked accordingly.
 - [ ] **Feature 7.1: copy-paste lesion augmentation.** Train split only, capped at 30% of
       malignant training samples, normal-into-normal paste controls so a blended seam
       cannot become a malignant cue, and recalibrate afterwards.
@@ -659,16 +669,27 @@ who hit that are the only witnesses, and their testimony is being dropped on the
       **Caveat:** `derive_groups` reconstructs patient identity from consecutive image
       ids; external images each become their own group, which is safe for splitting but
       loses leakage protection if the same patient appears twice.
-- [ ] **Re-test the known failure cases**, the normal pelvis flagged at 59.6% and the
-      normal femur at 69.8%. *(blocked on a retrained checkpoint)*
+- [x] **Re-test the known failure cases.** No longer blocked; done on v2.0.0.
+      `scripts/check_test_radiographs.py` passes 4/4, and the normal femur that used to
+      attend to the ball-and-socket joint now reads Normal at 76.1% with no heat on the
+      joint at all.
 - [ ] **Report test-set specificity at the 90% floor** once a checkpoint is chosen.
-- [ ] **Run `scripts/stratified_report.py` first; it has never been run.** It is the
-      cheapest step here and the per-anatomy table that would confirm or refute the
-      complex-joint hypothesis does not exist yet. **Expect it to be underpowered:**
-      the joint columns are extremely sparse, `wrist-joint` = 0, `hip-joint` = 3,
-      `knee-joint` = 37, `shoulder-joint` = 12. Only `pelvis` (216) has usable n, so
-      the honest conclusion may be "cannot tell from this dataset", which is itself
-      worth writing down.
+- [x] **`scripts/stratified_report.py` has been run** (2026-09-04), and the result is
+      more useful than the table it was expected to produce. **BTXRD's anatomy label is
+      perfectly confounded with the class:** normal films carry generic region labels and
+      lesion films carry specific bones, so `tibia` is n_lesion 88 / n_normal **0** and
+      `lower limb` is n_lesion **0** / n_normal 142. Every one of the 41 false positives
+      sits in one of three generic rows.
+
+      So the complex-joint hypothesis **cannot be tested from BTXRD at all** -- not
+      because the joint columns are sparse, which they also are (`ankle-joint` = 1,
+      `shoulder-joint` = 2, `knee-joint` = 7 in test), but because there are no normal
+      ankles labelled as ankles anywhere in the dataset. That is the finding, and it is
+      what makes external lower-limb normals the only route to the false-positive target
+      rather than one option among several.
+
+      The report still earns its place for where lesions are *missed*, and there it is
+      informative: `femur` 15 of 59, `hand` 8 of 17, `hip bone` 7 of 15, `radius` 4 of 5.
 - [ ] **Judge any specificity work on ROC-AUC, not on false-positive counts.** The
       OHEM run cut FPs 65 to 37 but dropped malignant recall 0.653 to 0.469 and macro
       ROC-AUC 0.891 to 0.863. It shifted the bias toward "normal" rather than learning
@@ -739,8 +760,11 @@ first: the dataset does not currently support the subtypes wanted.**
 
 ### Medium: evaluation rigour
 
-- [ ] **Run `scripts/stratified_report.py`**, per-anatomy tables to confirm or refute the
-      complex-joint-anatomy hypothesis; per-subtype tables to split osteosarcoma out
+- [x] **`scripts/stratified_report.py` has been run** (2026-09-04). It cannot confirm or
+      refute the complex-joint hypothesis, because BTXRD's anatomy label is confounded
+      with the class — see the fuller note under "High: the actual fix for false
+      positives" above. Keep it in the cycle for the per-anatomy *miss* rates, which it
+      does report usefully.
 
 ### Design and frontend
 

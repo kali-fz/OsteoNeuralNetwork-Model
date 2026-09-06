@@ -34,12 +34,43 @@ from onnm.config import REPO_ROOT
 from onnm.io_radiograph import RadiographReadError, read_radiograph
 
 IMAGE_SUFFIXES = {".dcm", ".dicom", ".jpeg", ".jpg", ".png", ".tif", ".tiff"}
-ANATOMIES = {"pelvis", "hip", "femur", "knee", "long_bone", "other"}
+
+#: Anatomies a control row may declare.
+#:
+#: ``ankle``, ``foot`` and ``tibia`` were missing until 2026-09-05, and their
+#: absence was quiet in the worst way: an ankle film would not be rejected, it
+#: would be *filed as* ``other`` and the anatomy signal lost. That is exactly the
+#: anatomy this project is trying to fix -- the failure that started the lesion
+#: work is a normal ankle read as a lesion, and the whole point of importing
+#: external lower-limb normals is to be able to say afterwards whether ankle
+#: false positives fell. Aggregated into ``other`` that question stays
+#: unanswerable, which is the state BTXRD is already in.
+ANATOMIES = {
+    "pelvis",
+    "hip",
+    "femur",
+    "knee",
+    "tibia",
+    "ankle",
+    "foot",
+    "long_bone",
+    "other",
+}
 
 
 def _normalise_anatomy(value: str) -> str:
     value = value.strip().lower().replace(" ", "_").replace("-", "_")
-    aliases = {"hips": "hip", "pelvic": "pelvis", "femurs": "femur", "knees": "knee"}
+    aliases = {
+        "hips": "hip",
+        "pelvic": "pelvis",
+        "femurs": "femur",
+        "knees": "knee",
+        "ankles": "ankle",
+        "feet": "foot",
+        "tibia_fibula": "tibia",
+        "lower_leg": "tibia",
+        "shin": "tibia",
+    }
     value = aliases.get(value, value)
     if value not in ANATOMIES:
         raise ValueError(f"anatomy must be one of {sorted(ANATOMIES)}, got {value!r}")
