@@ -63,6 +63,7 @@ from .io_radiograph import (
 )
 from .model import build_model
 from .ood import INCONCLUSIVE_LABEL, ensure_radiograph, should_defer
+from .plausibility import LocalisationVerdict, assess
 from .utils import get_device, get_logger
 
 logger = get_logger(__name__)
@@ -111,7 +112,12 @@ class InferenceResult:
 
     max_probability: float = 0.0                # max of the 3-way softmax, 0-1
     predictive_entropy: float = 0.0             # normalized softmax entropy, 0-1
-    inconclusive: bool = False                  # uncertainty gate withdrew a lesion call
+    inconclusive: bool = False                  # either gate withdrew a lesion call
+    #: The classifier-vs-locator agreement gate. Carried as a field rather than
+    #: widening should_defer's 3-tuple, whose arity four call sites depend on.
+    #: Default-constructed so a Grad-CAM checkpoint and every existing test that
+    #: builds an InferenceResult by hand keep working untouched.
+    localisation: LocalisationVerdict = field(default_factory=LocalisationVerdict)
 
     source_meta: dict[str, Any] = field(default_factory=dict)
     elapsed_ms: float = 0.0
@@ -149,7 +155,12 @@ class InferenceResult:
         )
 
         is_lesion = self.lesion_probability >= threshold
-        inconclusive = bool(is_lesion and defer)
+        # The localisation gate is re-applied, not re-derived. Its two inputs --
+        # how confident the classifier was, and what the map peaked at -- are
+        # both properties of the forward pass, so `unsupported` is invariant
+        # under the threshold and is exactly reusable here. Only the "was it
+        # flagged" half moves, and that is `is_lesion`.
+        inconclusive = bool(is_lesion and (defer or self.localisation.unsupported))
         if inconclusive:
             label = INCONCLUSIVE_LABEL
         elif is_lesion:
@@ -192,6 +203,7 @@ class InferenceResult:
             "max_probability": round(self.max_probability, 6),
             "predictive_entropy": round(self.predictive_entropy, 6),
             "inconclusive": self.inconclusive,
+            "localisation": self.localisation.to_dict(),
             "elapsed_ms": round(self.elapsed_ms, 1),
             "device": self.device,
             "source": self.source_meta,
@@ -711,11 +723,21 @@ class RadiographClassifier:
             uncertainty_floor=uncertainty_floor,
             entropy_gate=entropy_gate,
         )
-        inconclusive = bool(is_lesion and defer)
+        # The second gate: the classifier and the locator have to agree. It is
+        # subject to the same rule as the first -- it can only ever withdraw a
+        # positive call -- and it is ORed in rather than replacing anything, so
+        # a film either gate doubts is withheld. `lesion_map` is None on a
+        # checkpoint with no head, and assess() withholds nothing in that case,
+        # so a Grad-CAM model behaves exactly as it did before this existed.
+        localisation = assess(lesion_map, lesion_probability, threshold)
+
+        inconclusive = bool(is_lesion and (defer or localisation.withheld))
         if inconclusive:
             logger.info(
-                "lesion call withdrawn as inconclusive: max_prob=%.3f entropy=%.3f",
-                max_probability, entropy,
+                "lesion call withdrawn as inconclusive: max_prob=%.3f entropy=%.3f "
+                "uncertainty_gate=%s localisation_gate=%s (map peak %.3f)",
+                max_probability, entropy, defer, localisation.withheld,
+                localisation.signals.get("map_peak", float("nan")),
             )
 
         if inconclusive:
@@ -743,6 +765,7 @@ class RadiographClassifier:
             max_probability=max_probability,
             predictive_entropy=entropy,
             inconclusive=inconclusive,
+            localisation=localisation,
             preprocessed_image=preprocessed,
             original_image=original,
             heatmap=heatmap,

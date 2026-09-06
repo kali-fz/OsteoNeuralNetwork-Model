@@ -226,6 +226,14 @@ class ScanService:
             "default_threshold": self.default_threshold,
             "confidence_floor": DEFAULT_CONFIDENCE_FLOOR,
             "entropy_gate": DEFAULT_ENTROPY_GATE,
+            # The classifier-vs-locator gate, shipped so the threshold slider
+            # stays correct. `unsupported` is the half that does NOT move with
+            # the threshold -- the classifier was only marginally confident and
+            # the map found nothing -- and it is what the browser ANDs with its
+            # own flag test. Sending only the final `withheld` would go stale the
+            # instant the slider moved, and a finding the server withheld would
+            # silently reappear. See onnm.plausibility.LocalisationVerdict.
+            "localisation": result.localisation.to_dict(),
             "ood": {"is_radiograph": True, "checks": []},
         }
 

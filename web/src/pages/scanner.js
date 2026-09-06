@@ -118,6 +118,40 @@ function overlayAlt(overlay) {
     : "Grad-CAM heat map over the radiograph";
 }
 
+/**
+ * Why a lesion call was withdrawn.
+ *
+ * Two gates can withdraw one and they withdraw it for different reasons, so a
+ * single message would be wrong half the time. The uncertainty gate fires when
+ * the softmax itself is ambivalent; the localisation gate fires when the
+ * classifier was only marginally over the line and the lesion map could not
+ * find anything to support it.
+ *
+ * Both share the invariant worth repeating to the reader: a gate can only ever
+ * withdraw a positive finding, never create one. An inconclusive result is not
+ * a clean result.
+ */
+function inconclusiveNote(view, result) {
+  if (!view.inconclusive) return "";
+
+  if (view.inconclusiveReason === "weak_localisation") {
+    return `<p class="onnm-note">
+      This scan was flagged only weakly, and the model could not locate a
+      definite lesion to support the flag. The finding is withheld rather than
+      shown. This is <strong>not</strong> a normal result &mdash; have the image
+      reviewed. The gate can only ever withdraw a finding, never create one.
+    </p>`;
+  }
+
+  const peak = (view.maxProbability * 100).toFixed(0);
+  const floor = ((result.confidence_floor ?? 0) * 100).toFixed(0);
+  return `<p class="onnm-note">
+    A lesion call was withdrawn because the model was not confident enough to
+    make it (peak probability ${peak}%, against a ${floor}% floor).
+    The gate can only ever withdraw a positive finding, never create one.
+  </p>`;
+}
+
 function renderResult(result, threshold) {
   const view = withThreshold(result, threshold, {
     confidenceFloor: result.confidence_floor,
@@ -134,16 +168,7 @@ function renderResult(result, threshold) {
 
       ${advisoryNotes(result.advisories)}
 
-      ${
-        view.inconclusive
-          ? `<p class="onnm-note">
-               A lesion call was withdrawn because the model was not confident
-               enough to make it (peak probability ${(view.maxProbability * 100).toFixed(0)}%,
-               against a ${(result.confidence_floor * 100).toFixed(0)}% floor).
-               The gate can only ever withdraw a positive finding, never create one.
-             </p>`
-          : ""
-      }
+      ${inconclusiveNote(view, result)}
 
       <div class="onnm-result-grid">
         <div>

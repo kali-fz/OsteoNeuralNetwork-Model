@@ -195,8 +195,20 @@ export function withThreshold(result, threshold, { confidenceFloor, entropyGate 
     (confidenceFloor != null && maxProbability < confidenceFloor) ||
     (entropyGate != null && normalised >= entropyGate);
 
+  // The second gate: the classifier said lesion but the lesion map could not
+  // corroborate it. This CANNOT be recomputed here -- the map never reaches the
+  // browser -- so the server ships the half of the rule that does not move with
+  // the threshold, and it is ORed in below.
+  //
+  // `unsupported`, not `withheld`. `withheld` already includes "was it flagged",
+  // which is exactly what this function is re-deciding, so reusing it would
+  // pin the verdict to the server's threshold and let a withheld finding
+  // reappear as soon as the slider moved. Optional chaining because an older
+  // container, or a Grad-CAM checkpoint, sends no `localisation` at all.
+  const unlocalised = Boolean(result.localisation?.unsupported);
+
   const isLesion = result.lesion_probability >= threshold;
-  const inconclusive = Boolean(isLesion && defer);
+  const inconclusive = Boolean(isLesion && (defer || unlocalised));
 
   const label = inconclusive
     ? "Non-Diagnostic / Inconclusive"
@@ -213,5 +225,11 @@ export function withThreshold(result, threshold, { confidenceFloor, entropyGate 
     threshold,
     maxProbability,
     predictiveEntropy: normalised,
+    // Which gate fired, so the panel can say why rather than only that.
+    inconclusiveReason: inconclusive
+      ? defer
+        ? "uncertainty"
+        : "weak_localisation"
+      : null,
   };
 }
