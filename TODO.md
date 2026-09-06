@@ -31,15 +31,30 @@ deployment has been removed. Model versioning is live at **v2.0.0**
 > and still scores 0.1348 on that same checkpoint, which is the evidence that the gain
 > is the head and not a luckier backbone.
 >
-> **The owner's sub-10% false-positive target is NOT met, and the sweep showed why it
-> will not be met by more training on BTXRD.** Of the 269 normal test films the site
-> calls **16.4%** a lesion, against v1.0.0's 15.2% — false positives went slightly *up*.
-> Across all ten sweep runs, both axes that improve detection (lesion-loss weight,
-> input resolution) make false positives *worse*: sensitivity reaches 0.94 and false
-> positives reach 26%. The serving model has the lowest false-positive rate of every
-> lesion-head run. BTXRD cannot fix this, because no normal film in it is labelled with
-> a specific joint, so there are no healthy ankles or hips to learn a normal joint from.
-> **The next high-value work is external lower-limb normals, not another sweep.**
+> **The sub-10% false-positive target is MET, and was met before anyone measured
+> it.** Corrected 2026-09-06. Of the 269 normal test films, 44 clear the calibrated
+> threshold (16.4%) but only **8 survive the uncertainty gate and are actually shown
+> as a lesion — 3.0%**. Every false-positive figure this project quoted before that
+> date, including in the ledger and this file, applied the threshold alone and so
+> described a decision the site does not make.
+>
+> **The real cost is on the other side, and it is large.** The same gate withholds
+> 13 of the 49 malignant films, which read "Non-Diagnostic / Inconclusive" rather
+> than as a finding. Served malignant sensitivity is **0.673** against 0.939 at the
+> threshold alone: roughly a quarter of the cancers this model detects are not shown
+> as findings. `evaluate.py` now records both numbers per run under
+> `binary_decision`, and the ledger guards the served one.
+>
+> The owner reviewed the trade on 2026-09-06 and chose to leave serving unchanged.
+> The classifier-locator agreement gate built for this is therefore present but
+> inert (`onnm.plausibility.GATE_DECIDES = False`); it cannot fire at the current
+> uncertainty floor in any case, which is recorded there.
+>
+> BTXRD still cannot answer the *joint* question: no normal film in it is labelled
+> with a specific joint, so there are no healthy ankles or hips to learn a normal
+> joint from. **External lower-limb normals remain the highest-value data work** —
+> but note it is now aimed at sensitivity and at the joint question specifically,
+> not at a false-positive rate that is already inside target.
 
 ---
 

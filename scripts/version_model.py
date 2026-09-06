@@ -91,12 +91,27 @@ def _read_metrics(run: str, split: str = "test") -> dict[str, float]:
     elif "malignant_recall" in metrics:
         out["malignant_recall"] = float(metrics["malignant_recall"])
 
-    # The false-positive rate a visitor experiences, at the threshold the site
-    # ships. Recorded as its complement, specificity, so that -- like every
-    # other entry in GUARDED_METRICS -- higher is better. See versioning.
+    # The false-positive rate a visitor actually experiences. Recorded as its
+    # complement, specificity, so that -- like every other entry in
+    # GUARDED_METRICS -- higher is better.
+    #
+    # `served_specificity`, NOT `specificity`. The latter applies the calibrated
+    # threshold alone and omits the uncertainty gate that
+    # onnm.inference.predict runs on every scan, which withholds most of the
+    # films that clear the threshold. On v2.0.0 the two read 83.6% and 97.0%,
+    # and only the second describes what the site does. Guarding on the first
+    # would compare candidate models on a decision none of them makes.
+    #
+    # The fallback exists because runs evaluated before 2026-09-06 have only the
+    # old key. A version registered from one of those is guarded on the older
+    # number rather than on nothing, and `version_model.py refresh` re-reads it
+    # once the run has been re-evaluated.
     binary = data.get("binary_decision") or {}
-    if binary.get("specificity") is not None:
-        out["normal_specificity_at_threshold"] = float(binary["specificity"])
+    served = binary.get("served_specificity")
+    if served is None:
+        served = binary.get("specificity")
+    if served is not None:
+        out["normal_specificity_at_threshold"] = float(served)
 
     out.update(_localisation_metrics(run, split))
     return out
@@ -333,24 +348,32 @@ def cmd_refresh(args: argparse.Namespace) -> int:
         print(f"no metrics found for run {target.run}", file=sys.stderr)
         return 2
 
-    before, after = set(target.metrics), set(metrics)
-    target.metrics.update(metrics)
+    # The diff is computed BEFORE the update, and that ordering is the whole
+    # correctness of this report. Updating first makes `metrics[k]` and
+    # `target.metrics[k]` the same object-value, so every comparison is equal and
+    # the tool cheerfully prints "nothing changed" while having changed
+    # something. It did exactly that on its first real use, silently reporting no
+    # change while rewriting normal_specificity_at_threshold from 0.8364 to
+    # 0.9703 -- a tool whose only job is to make a ledger edit visible.
+    previous = dict(target.metrics)
+    before, after = set(previous), set(metrics)
 
     added = sorted(after - before)
     changed = sorted(
         k for k in after & before
-        if abs(float(metrics[k]) - float(target.metrics[k])) > 1e-12
+        if abs(float(metrics[k]) - float(previous[k])) > 1e-12
     )
     # A metric present before and absent now is KEPT rather than deleted: it was
     # measured, and dropping it would rewrite history to match today's pipeline.
     dropped = sorted(before - after)
 
+    target.metrics.update(metrics)
     _write(versions)
     print(f"refreshed {target.version} from reports/{target.run}")
     for name in added:
         print(f"  added   {name:<34}{metrics[name]:.4f}")
     for name in changed:
-        print(f"  updated {name:<34}{metrics[name]:.4f}")
+        print(f"  updated {name:<34}{previous[name]:.4f} -> {metrics[name]:.4f}")
     for name in dropped:
         print(f"  kept    {name:<34}(no longer produced, left as recorded)")
     if not (added or changed):

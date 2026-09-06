@@ -7,12 +7,12 @@ pools a global embedding and says how likely a lesion is; the decoder trained on
 BTXRD's lesion polygons says *where* one is. Only the first has ever decided the
 verdict, and the second has been shown to the visitor as a picture.
 
-On the held-out test split those two disagree in a useful way. The classifier
-calls 16.4% of the 269 normal films a lesion. Many of those are marginal calls --
-just over the calibrated threshold -- on films where the locator finds nothing
-compact anywhere. A marginal call that the locator cannot corroborate is the
-signature of a texture response on complex bone, which is exactly the failure
-that prompted this work: a normal ankle or femoral head read as a lesion.
+The idea was that requiring both to agree would remove false positives on
+healthy films. **It does not, and the reason is worth reading before enabling
+it** -- see GATE_DECIDES below. In short: the measurement that motivated this
+omitted the softmax uncertainty gate the site already applies, and once that is
+included the served false-positive rate is 3.0% rather than 16.4%, with no film
+left inside this gate's window. It is computed and reported; it does not decide.
 
 **This is not a threshold move, and the distinction is the whole justification.**
 Sliding the decision threshold buys specificity by giving up sensitivity
@@ -43,14 +43,15 @@ rate slightly lower, and costs four malignant films instead of one.
 
 Chosen on validation, reported on test
 --------------------------------------
-The constants below were selected on the **validation** split and then applied
-unchanged to test, because choosing them on test and reporting the same numbers
-is the standard way an honest-looking pipeline produces an inflated result --
+The constants were selected on the **validation** split and applied unchanged to
+test, because choosing them on test and reporting the same numbers is the
+standard way an honest-looking pipeline produces an inflated result --
 ``onnm.metrics.threshold_for_sensitivity`` carries the same warning.
 
-    false lesion claims on healthy films   val 19.8% -> 8.6%,  test 16.4% -> 9.7%
-    benign lesions made inconclusive       test 10 of 218
-    malignant made inconclusive            test 1 of 49 (46 found -> 45 shown)
+Those figures (val 19.8% -> 8.6%, test 16.4% -> 9.7%) are **against a baseline
+that omits the uncertainty gate**, and so describe a decision the site does not
+make. Kept only because they are what the constants were tuned against; they are
+not a claim about serving.
 
 Deliberately torch-free, like :mod:`onnm.ood`, so it unit-tests without the GPU
 stack. It takes a numpy array and returns a verdict.
@@ -71,6 +72,34 @@ DEFAULT_CONFIDENCE_CEILING = 0.60
 #: measured distribution rather than picked round: a lesion film peaks at 0.830
 #: on average, while the median healthy film peaks at 0.136.
 DEFAULT_MAP_CUT = 0.50
+
+#: Whether this gate is allowed to change a verdict. **False, deliberately.**
+#:
+#: The gate was built to cut false positives on healthy films, and the
+#: measurement that justified it was wrong: it computed its baseline as
+#: "classifier probability over threshold" and omitted the softmax uncertainty
+#: gate that onnm.inference.predict has applied on every scan for far longer.
+#:
+#: With that gate included the picture inverts. The served false-positive rate
+#: is 3.0% (8 of 269 normal test films), not the 16.4% every report in this
+#: repository quotes, so there is almost nothing left to cut. And the window
+#: this gate occupies is already covered: lesion_probability = 1 - P(normal), so
+#: a film at p = 0.45 has a maximum softmax probability of 0.55, below the 0.65
+#: confidence floor, and is already withheld. That holds across roughly
+#: p in (0.35, 0.65). Measured on the held-out test split, the number of films
+#: this gate can act on in production is **zero**.
+#:
+#: So it reports and does not decide. Leaving it enabled-but-inert would be a
+#: behaviour change waiting to happen on the first checkpoint whose
+#: probabilities fall differently, and the owner chose explicitly to leave
+#: serving behaviour alone.
+#:
+#: Enabling it is a real option, not a dead end, but it belongs with a decision
+#: to LOOSEN the uncertainty gate rather than to add to it -- that gate buys its
+#: 3% by withholding 13 of 49 malignant films. Substituting this one for it
+#: scores 9.7% false positives with 45 of 49 malignant films shown, which is a
+#: trade worth taking deliberately and not by default.
+GATE_DECIDES = False
 
 #: Machine-readable reason, so the browser and the admin console can branch on
 #: something stable while the wording changes freely.
@@ -119,6 +148,12 @@ class LocalisationVerdict:
 
     def to_dict(self) -> dict:
         return {
+            # Whether this gate is allowed to change a verdict at all. Shipped so
+            # the browser does not need its own copy of the flag: `web/src/api.js`
+            # already takes `confidence_floor` from the server for the same
+            # reason, and two hand-maintained copies of a safety switch is one
+            # too many.
+            "decides": GATE_DECIDES,
             "withheld": self.withheld,
             "unsupported": self.unsupported,
             "reason": self.reason,
@@ -224,6 +259,7 @@ def assess(
 
 __all__ = [
     "DEFAULT_CONFIDENCE_CEILING",
+    "GATE_DECIDES",
     "DEFAULT_MAP_CUT",
     "REASON_CODE",
     "REASON_MESSAGE",

@@ -584,10 +584,15 @@ Calibrated T=1.28, threshold 0.361. Pointing game **0.7228** against a chance le
 0.0314, mean IoU 0.3584 — the explanation is now a trained lesion map rather than
 Grad-CAM, which scored 0.0936 on v1.0.0 and still scores 0.1348 on this checkpoint.
 
-**False positives on normal films did not improve:** 16.4% of the 269 normal test films
-are called a lesion, against v1.0.0's 15.2%. The recall and ranking gains were bought
-with a slight rise there. The acceptance target is under 10% and is unmet; every run in
-the sweep that improved detection made this worse, so it is not a tuning gap. See TODO.md.
+**False positives, as served: 3.0%** (8 of 269 normal test films) — under the project's
+10% target. Earlier revisions of this file said 16.4%; that applied the calibrated
+threshold alone and omitted the uncertainty gate every scan passes through, so it
+described a decision the site does not make. Corrected 2026-09-06.
+
+The gate pays for that with sensitivity rather than with false positives: it withholds
+13 of the 49 malignant films as "Non-Diagnostic / Inconclusive", so served malignant
+sensitivity is 0.673 against 0.939 at the threshold alone. Both numbers are now recorded
+per run by `evaluate.py`, under `binary_decision`.
 
 **v1.0.0 held-out test**, for comparison (n=536): macro ROC-AUC 0.893, PR-AUC 0.814,
 F1 0.764, balanced accuracy 0.749. Malignant recall 0.633 [0.490–0.776]. 3 normal films

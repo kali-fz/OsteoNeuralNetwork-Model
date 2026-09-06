@@ -60,14 +60,22 @@ those are what these replaced.
 - **Macro ROC-AUC (test): 0.921** (v1.0.0: 0.893)
 - Validation operating points (specificity-floor mode):
   - holding specificity ≥ 80% → sensitivity ≈ 88% (v1.0.0: ≈ 78%)
-- **False positives did not improve, and the acceptance target is not met.** Of
-  the 269 normal test films, the served threshold calls **16.4%** of them a
-  lesion, against v1.0.0's 15.2%. The recall and ROC gains above were bought
-  with a slight rise here, not alongside a fall. The target is under 10%. Across
-  a ten-run sweep, every configuration that improved detection made this worse,
-  and the model now serving has the lowest false-positive rate of any run with a
-  lesion head — so this is not a tuning gap. See TODO.md: BTXRD labels no normal
-  film with a named joint, so it cannot teach what a healthy joint looks like.
+- **False positives on healthy films, as actually served: 3.0%** (8 of the 269
+  normal test films). This is the number a visitor experiences, and it meets the
+  project's under-10% acceptance target.
+
+  It is **not** the 16.4% quoted in earlier versions of this document. That
+  figure applied the calibrated threshold alone and omitted the softmax
+  uncertainty gate that runs on every scan, so it described a decision this
+  system does not make. Corrected 2026-09-06.
+
+  **The gate is not free, and the cost is on the other side of the ledger.** It
+  withholds 36 of the 44 healthy films that clear the threshold, and it also
+  withholds 13 of the 49 malignant films, which read "Non-Diagnostic /
+  Inconclusive" rather than as a finding. So malignant sensitivity as served is
+  **0.673** against 0.939 at the threshold alone, and lesion sensitivity is
+  **0.667** against 0.880. A quarter of the malignant films this model detects
+  are not shown as findings.
 - Calibration: temperature scaling (T ≈ 1.41) fitted on validation;
   the app refuses to present an uncalibrated probability as a policy.
 

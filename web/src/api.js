@@ -205,7 +205,14 @@ export function withThreshold(result, threshold, { confidenceFloor, entropyGate 
   // pin the verdict to the server's threshold and let a withheld finding
   // reappear as soon as the slider moved. Optional chaining because an older
   // container, or a Grad-CAM checkpoint, sends no `localisation` at all.
-  const unlocalised = Boolean(result.localisation?.unsupported);
+  //
+  // `decides` is the server's own switch for whether this gate may change a
+  // verdict, and it is currently false -- the gate is measured and reported but
+  // does not act. Read from the response rather than duplicated here, for the
+  // same reason `confidence_floor` is: a safety switch with two hand-maintained
+  // copies eventually has one stale copy.
+  const localisation = result.localisation;
+  const unlocalised = Boolean(localisation?.decides && localisation?.unsupported);
 
   const isLesion = result.lesion_probability >= threshold;
   const inconclusive = Boolean(isLesion && (defer || unlocalised));

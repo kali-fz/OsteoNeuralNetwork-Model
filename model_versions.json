@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-09-04 21:09 UTC",
+  "updated_at": "2026-09-06 21:32 UTC",
   "versions": [
     {
       "version": "v1.0.0",
@@ -41,7 +41,7 @@
         "lesion_pointing_game": 0.7228464419475655,
         "lesion_normal_quiet": 0.8029739776951673,
         "bone_acceptance": 0.96,
-        "normal_specificity_at_threshold": 0.8364312267657993
+        "normal_specificity_at_threshold": 0.9702602230483272
       },
       "community": {
         "batches": 1,

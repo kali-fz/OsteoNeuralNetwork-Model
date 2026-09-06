@@ -12,6 +12,7 @@ improve: telling a bone from a hotdog.
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -421,3 +422,109 @@ def test_every_guarded_metric_is_higher_is_better():
             "treats every entry as higher-is-better. Invert it where it is read, "
             "as version_model._localisation_metrics does for normal_quiet."
         )
+
+
+def test_refresh_reports_the_change_it_made(tmp_path, monkeypatch, capsys):
+    """The diff must be computed before the update, not after.
+
+    `refresh` exists to make a ledger edit visible. Computing the diff after
+    calling `target.metrics.update(...)` compares the new value against itself,
+    so every comparison is equal and the tool prints "nothing changed" while
+    having changed something.
+
+    That is not hypothetical: on its first real use it rewrote
+    normal_specificity_at_threshold from 0.8364 to 0.9703 and reported no
+    change. A silent ledger edit is worse than no tool, because the ledger is
+    what the promotion guard reads.
+    """
+    import version_model
+
+    monkeypatch.setattr(version_model, "REPORTS", tmp_path)
+    run = "run-x"
+    (tmp_path / run).mkdir(parents=True)
+    (tmp_path / run / "metrics_test.json").write_text(
+        json.dumps(
+            {
+                "metrics": {"roc_auc_macro": 0.95},
+                "confidence_intervals": {},
+                "binary_decision": {"specificity": 0.83, "served_specificity": 0.97},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    version = Version(
+        version="v9.9.9",
+        created_at="now",
+        run=run,
+        status="serving",
+        metrics={"macro_roc_auc": 0.90, "normal_specificity_at_threshold": 0.8364},
+    )
+    monkeypatch.setattr(version_model, "load_registry", lambda: [version])
+    monkeypatch.setattr(version_model, "_write", lambda versions: None)
+
+    args = argparse.Namespace(version="v9.9.9", split="test")
+    assert version_model.cmd_refresh(args) == 0
+
+    out = capsys.readouterr().out
+    assert "nothing changed" not in out
+    assert "normal_specificity_at_threshold" in out
+    # And the old value is shown next to the new one, so the size of the move is
+    # visible rather than only its result.
+    assert "0.8364" in out and "0.9700" in out
+    assert version.metrics["normal_specificity_at_threshold"] == pytest.approx(0.97)
+
+
+def test_refresh_prefers_the_served_specificity(tmp_path, monkeypatch):
+    """`specificity` and `served_specificity` answer different questions.
+
+    The first applies the calibrated threshold alone; the second also applies the
+    uncertainty gate that runs on every scan. Only the second is what a visitor
+    experiences, and guarding promotions on the first would compare candidate
+    models on a decision none of them makes.
+    """
+    import version_model
+
+    monkeypatch.setattr(version_model, "REPORTS", tmp_path)
+    run = "run-y"
+    (tmp_path / run).mkdir(parents=True)
+    (tmp_path / run / "metrics_test.json").write_text(
+        json.dumps(
+            {
+                "metrics": {},
+                "confidence_intervals": {},
+                "binary_decision": {"specificity": 0.83, "served_specificity": 0.97},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    metrics = version_model._read_metrics(run)
+    assert metrics["normal_specificity_at_threshold"] == pytest.approx(0.97)
+
+
+def test_a_run_evaluated_before_the_served_block_still_guards(tmp_path, monkeypatch):
+    """Older runs fall back rather than becoming unguarded.
+
+    `compare` skips a metric absent on either side, so returning nothing here
+    would leave the next candidate unguarded on false positives entirely. The
+    older number is worse than the right one and far better than none.
+    """
+    import version_model
+
+    monkeypatch.setattr(version_model, "REPORTS", tmp_path)
+    run = "run-old"
+    (tmp_path / run).mkdir(parents=True)
+    (tmp_path / run / "metrics_test.json").write_text(
+        json.dumps(
+            {
+                "metrics": {},
+                "confidence_intervals": {},
+                "binary_decision": {"specificity": 0.83},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    metrics = version_model._read_metrics(run)
+    assert metrics["normal_specificity_at_threshold"] == pytest.approx(0.83)

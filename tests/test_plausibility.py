@@ -254,3 +254,47 @@ def test_an_absent_map_is_not_unsupported_either():
     verdict = assess(None, lesion_probability=0.45, threshold=THRESHOLD)
     assert verdict.unsupported is False
     assert verdict.to_dict()["unsupported"] is False
+
+
+def test_the_gate_reports_but_does_not_decide():
+    """GATE_DECIDES is False, and that is a deliberate serving decision.
+
+    `assess` still computes `withheld`, because the signals are the only record
+    of how often the two heads disagree and that evidence is what any future
+    decision to enable this would rest on. What must not happen is that a
+    verdict changes.
+
+    The reason is measured, not cautious: the softmax uncertainty gate already
+    withholds every film in this gate window, because lesion_probability =
+    1 - P(normal) caps the maximum softmax probability below the 0.65 confidence
+    floor across roughly p in (0.35, 0.65). On the held-out test split the number
+    of films this could act on in production is zero.
+
+    Flipping this to True is a real option -- it belongs with a decision to
+    LOOSEN the uncertainty gate rather than add to it -- but it changes what
+    visitors are told about medical images, so it should fail a test rather than
+    happen quietly.
+    """
+    from onnm.plausibility import GATE_DECIDES
+
+    assert GATE_DECIDES is False, (
+        "Enabling the localisation gate changes served verdicts. That is a "
+        "decision to take deliberately, with the owner, and to record -- not a "
+        "constant to flip."
+    )
+
+
+def test_the_switch_travels_to_the_browser():
+    """`web/src/api.js` reads this rather than keeping its own copy.
+
+    Two hand-maintained copies of a safety switch eventually has one stale copy,
+    and the stale one would be the browser, which is where the threshold slider
+    recomputes verdicts.
+    """
+    payload = assess(_quiet(), lesion_probability=0.45, threshold=THRESHOLD).to_dict()
+
+    assert payload["decides"] is False
+    # The measurement still travels, so the admin console and any later analysis
+    # can see what the gate would have done.
+    assert payload["withheld"] is True
+    assert payload["unsupported"] is True

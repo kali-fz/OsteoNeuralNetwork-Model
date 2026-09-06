@@ -22,6 +22,7 @@ import numpy as np
 import torch
 from torch import nn
 
+from . import MALIGNANT_INDEX
 from .dataset import build_dataloader, build_records, class_weights
 from .losses import build_lesion_loss, build_loss, lesion_weight
 from .metrics import compute_metrics, format_report
@@ -31,6 +32,7 @@ from .model import (
     model_summary,
     set_backbone_trainable,
 )
+from .ood import DEFAULT_CONFIDENCE_FLOOR, DEFAULT_ENTROPY_GATE, should_defer
 from .thermal import build_governor
 from .utils import (
     amp_dtype_from_str,
@@ -619,22 +621,62 @@ def evaluate(cfg, checkpoint: Path, split: str = "test", device: torch.device | 
         )
         return result
 
-    # Report the binary normal-vs-lesion decision at the calibrated threshold --
-    # this is the number the app shows, and it is not visible in the 3-way
-    # confusion matrix above.
+    # The binary normal-vs-lesion decision, reported twice, because the site
+    # makes it in two steps and reporting only the first overstates false
+    # positives by a factor of five.
+    #
+    #   at_threshold -- the calibrated cut alone. Every earlier report in this
+    #     project meant this, and it is NOT what a visitor sees.
+    #   as_served    -- the cut AND the uncertainty gate that
+    #     onnm.inference.predict applies on every scan. This is the verdict.
+    #
+    # Measured on v2.0.0: 44 of 269 normal test films clear the threshold, and
+    # only 8 survive the gate -- 16.4% against 3.0%. The other 36 read
+    # "Non-Diagnostic / Inconclusive", which is neither a lesion claim nor a
+    # clean result. The same gate withholds 13 of the 49 malignant films, so
+    # sensitivity has to be read the same way or the trade is invisible.
     scores = lesion_scores(y_prob, normal_index=0)
     predicted_lesion = scores >= calibration.lesion_threshold
     actually_lesion = y_true != 0
+    actually_malignant = y_true == MALIGNANT_INDEX
+
+    deferred = np.array(
+        [
+            should_defer(
+                row,
+                uncertainty_floor=DEFAULT_CONFIDENCE_FLOOR,
+                entropy_gate=DEFAULT_ENTROPY_GATE,
+            )[0]
+            for row in np.asarray(y_prob, dtype=np.float64)
+        ],
+        dtype=bool,
+    )
+    served_lesion = predicted_lesion & ~deferred
+
+    def _rate(mask, among):
+        return float(mask[among].mean()) if among.any() else float("nan")
+
     binary = {
         "threshold": calibration.lesion_threshold,
         "temperature": calibration.temperature,
         "fitted_on": calibration.fitted_on,
-        "sensitivity": float(predicted_lesion[actually_lesion].mean())
-        if actually_lesion.any() else float("nan"),
-        "specificity": float((~predicted_lesion[~actually_lesion]).mean())
-        if (~actually_lesion).any() else float("nan"),
+        "confidence_floor": DEFAULT_CONFIDENCE_FLOOR,
+        "entropy_gate": DEFAULT_ENTROPY_GATE,
+        # Threshold only. Kept under its original keys so nothing that already
+        # reads them changes meaning underneath its caller.
+        "sensitivity": _rate(predicted_lesion, actually_lesion),
+        "specificity": _rate(~predicted_lesion, ~actually_lesion),
         "false_positives": int((predicted_lesion & ~actually_lesion).sum()),
         "n_normal": int((~actually_lesion).sum()),
+        # As served. New keys, so a reader has to choose which question they are
+        # asking rather than being handed one answer that looks like both.
+        "served_sensitivity": _rate(served_lesion, actually_lesion),
+        "served_specificity": _rate(~served_lesion, ~actually_lesion),
+        "served_malignant_sensitivity": _rate(served_lesion, actually_malignant),
+        "served_false_positives": int((served_lesion & ~actually_lesion).sum()),
+        "withheld_normal": int((predicted_lesion & deferred & ~actually_lesion).sum()),
+        "withheld_lesion": int((predicted_lesion & deferred & actually_lesion).sum()),
+        "withheld_malignant": int((predicted_lesion & deferred & actually_malignant).sum()),
     }
     print(
         "\n".join(
@@ -646,6 +688,21 @@ def evaluate(cfg, checkpoint: Path, split: str = "test", device: torch.device | 
                 f"    specificity   {binary['specificity']:.3f}",
                 f"    normal films called lesion: "
                 f"{binary['false_positives']} / {binary['n_normal']}",
+                "",
+                f"  AS SERVED, after the uncertainty gate "
+                f"(floor {binary['confidence_floor']}, entropy {binary['entropy_gate']}):",
+                f"    sensitivity   {binary['served_sensitivity']:.3f}",
+                f"    specificity   {binary['served_specificity']:.3f}",
+                f"    malignant     {binary['served_malignant_sensitivity']:.3f}",
+                f"    normal films called lesion: "
+                f"{binary['served_false_positives']} / {binary['n_normal']}",
+                f"    withheld as inconclusive: {binary['withheld_normal']} normal, "
+                f"{binary['withheld_lesion']} lesion "
+                f"({binary['withheld_malignant']} of them malignant)",
+                "",
+                "  The second block is what a visitor sees. The first is what every",
+                "  earlier report in this project quoted, and it overstates false",
+                "  positives because the gate it omits withholds most of them.",
             ]
         )
     )

@@ -63,7 +63,7 @@ from .io_radiograph import (
 )
 from .model import build_model
 from .ood import INCONCLUSIVE_LABEL, ensure_radiograph, should_defer
-from .plausibility import LocalisationVerdict, assess
+from .plausibility import GATE_DECIDES, LocalisationVerdict, assess
 from .utils import get_device, get_logger
 
 logger = get_logger(__name__)
@@ -160,7 +160,9 @@ class InferenceResult:
         # both properties of the forward pass, so `unsupported` is invariant
         # under the threshold and is exactly reusable here. Only the "was it
         # flagged" half moves, and that is `is_lesion`.
-        inconclusive = bool(is_lesion and (defer or self.localisation.unsupported))
+        inconclusive = bool(
+            is_lesion and (defer or (GATE_DECIDES and self.localisation.unsupported))
+        )
         if inconclusive:
             label = INCONCLUSIVE_LABEL
         elif is_lesion:
@@ -723,20 +725,24 @@ class RadiographClassifier:
             uncertainty_floor=uncertainty_floor,
             entropy_gate=entropy_gate,
         )
-        # The second gate: the classifier and the locator have to agree. It is
-        # subject to the same rule as the first -- it can only ever withdraw a
-        # positive call -- and it is ORed in rather than replacing anything, so
-        # a film either gate doubts is withheld. `lesion_map` is None on a
-        # checkpoint with no head, and assess() withholds nothing in that case,
-        # so a Grad-CAM model behaves exactly as it did before this existed.
+        # The classifier-vs-locator agreement gate. MEASURED AND REPORTED, BUT
+        # NOT ALLOWED TO DECIDE -- see onnm.plausibility.GATE_DECIDES.
+        #
+        # It is still computed on every scan, because its signals are the only
+        # record of how often the two heads disagree, and that is the evidence
+        # any future decision to enable it would rest on. What it must not do
+        # today is change a verdict: the site's behaviour is deliberately
+        # unchanged, and a gate that fires only on some future checkpoint would
+        # be a behaviour change nobody chose.
         localisation = assess(lesion_map, lesion_probability, threshold)
+        localisation_withholds = bool(GATE_DECIDES and localisation.withheld)
 
-        inconclusive = bool(is_lesion and (defer or localisation.withheld))
+        inconclusive = bool(is_lesion and (defer or localisation_withholds))
         if inconclusive:
             logger.info(
                 "lesion call withdrawn as inconclusive: max_prob=%.3f entropy=%.3f "
                 "uncertainty_gate=%s localisation_gate=%s (map peak %.3f)",
-                max_probability, entropy, defer, localisation.withheld,
+                max_probability, entropy, defer, localisation_withholds,
                 localisation.signals.get("map_peak", float("nan")),
             )
 
