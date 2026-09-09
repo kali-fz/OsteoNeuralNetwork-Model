@@ -6,7 +6,7 @@ side is not qualified to give it.
 
 | Field | Value |
 |---|---|
-| Subject | Terms of use v2026-08-30 and Privacy notice v2026-08-30 |
+| Subject | Terms of use v2026-09-09 and Privacy notice v2026-09-09 |
 | Status | **Live.** Deployed 2026-08-29, Worker version `f4f0fcae` |
 | Read them at | `osteoneuralnetwork.com/terms` and `osteoneuralnetwork.com/privacy` |
 | Prepared | 2026-08-29 |
@@ -40,12 +40,43 @@ decision or an action for the controller rather than a defect I have left for yo
 
 ---
 
+## 0. The 2026-09-09 revision, and why it is not a re-consent event
+
+Both documents were rewritten on 2026-09-09 for readability, and `TERMS_VERSION` moved
+from `2026-08-30` to `2026-09-09` in both `web/src/pages/terms.js` and
+`worker/lib/terms.js`. **`TERMS_MATERIAL_SINCE` was deliberately left at `2026-08-30`,
+so no existing account is asked to agree again.** The reasoning is that materiality is
+about duties rather than wording, and no duty moved.
+
+What changed:
+
+- **Terms section 2 was factually wrong and is corrected.** It described the scanner as
+  returning "a heat map showing which part of the image influenced the result", which
+  described Grad-CAM. Grad-CAM was replaced by a trained lesion head on 2026-09-04, so
+  the document was telling every new account something untrue about what the service
+  does. It now says the scanner draws a map marking where it thinks a lesion is.
+- **The stored image's pixel dimension was removed** from Terms section 7 and from
+  Privacy sections 3 and 9. The documents said a shared image is kept as a "256-pixel
+  processed copy". The figure is accurate and is unchanged in the code, but it is a
+  number a reader cannot act on, and the substance for a data subject is that the copy
+  is small, downscaled and stripped of metadata, which is what the text now says. The
+  exact dimension stays in `MODEL_CARD.md` and in the reviewer console, where it is
+  operationally useful.
+- **Sentence fragments were rewritten as full sentences** across both documents, with
+  no change to any obligation, permission, lawful basis, retention period or right.
+
+Nothing was added, removed or weakened. If GRC disagrees that this is non-material, the
+fix is one line: move `TERMS_MATERIAL_SINCE` in `worker/lib/terms.js` to `2026-09-09`
+and every account is re-prompted on its next visit.
+
+---
+
 ## 1. What is in this pack
 
 | Document | Version | State |
 |---|---|---|
-| **Terms of use** (`web/src/pages/terms.js`) | 2026-08-30 | Rewritten. 11 sections became 16 |
-| **Privacy notice** (`web/src/pages/privacy.js`) | 2026-08-30 | **New.** Did not previously exist |
+| **Terms of use** (`web/src/pages/terms.js`) | 2026-09-09 | Rewritten at 2026-08-30, 11 sections became 16. Writing pass 2026-09-09, see below |
+| **Privacy notice** (`web/src/pages/privacy.js`) | 2026-09-09 | **New** at 2026-08-30. Writing pass 2026-09-09, see below |
 | `compliance/DPIA.md` | 0.2 | Architecture corrected; lawful bases revised; R14 added |
 | `compliance/ROPA.md` | 0.2 | Architecture corrected; lawful bases revised; retention now specified |
 | `compliance/INCIDENT_RESPONSE.md` | 0.2 | Unlawful content procedure added as §7 |

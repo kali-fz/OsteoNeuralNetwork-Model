@@ -51,7 +51,7 @@
         "name": "OsteoNeuralNetwork",
         "alternateName": ["ONNM", "Osteo Neural Network", "OsteoNeuralNetwork Model"],
         "url": "https://osteoneuralnetwork.com/",
-        "description": "An open research prototype that screens bone radiographs for possible lesions, returns calibrated probabilities and shows a Grad-CAM heat map of what influenced the result. Not a medical device."
+        "description": "An open research prototype that screens bone radiographs for possible lesions, returns calibrated probabilities for each class and draws a map over the radiograph marking where it thinks a lesion is. Not a medical device."
       }
     </script>
 
@@ -75,8 +75,8 @@
           <p>
             An open research prototype that screens bone radiographs for
             possible lesions. It returns a calibrated probability for each of
-            three classes, normal, benign and malignant, and draws a Grad-CAM
-            heat map showing which part of the image influenced the result.
+            three classes, which are normal, benign and malignant, and draws a
+            map over the radiograph marking where it thinks a lesion is.
           </p>
           <p>
             <strong>Research and education only.</strong> This is not a medical
@@ -84,9 +84,9 @@
             clinically validated. Every radiograph needs a qualified clinician.
           </p>
           <p>
-            The scanner itself needs JavaScript: it uploads an image, draws a
-            heat map over it and renders an interactive globe, none of which has
-            a meaningful static fallback.
+            The scanner itself needs JavaScript, because it uploads an image,
+            draws a map over it and renders an interactive globe, and none of
+            that has a meaningful static fallback.
           </p>
         </div>
       </noscript>

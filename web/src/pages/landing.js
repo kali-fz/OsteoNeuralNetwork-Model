@@ -6,7 +6,6 @@
  * the DOM, because it animates.
  */
 
-import heroMoss from "../../../assets/hero-moss.svg?url";
 import globeMarkup from "../globe/markup.html?raw";
 import world from "../globe/countries-110m.json";
 import { mountGlobe } from "../globe/globe.js";
@@ -93,29 +92,28 @@ export async function renderLanding(main, state) {
   const signedIn = Boolean(state.session?.signed_in);
   const cta = signedIn
     ? `<a class="onnm-home-cta onnm-btn onnm-btn-primary" href="/scanner" data-link>Test ONNM v${MODEL_VERSION}</a>`
-    : `<a class="onnm-home-cta onnm-btn onnm-btn-cream" href="/terms" data-link>Create a free account with Google</a>`;
+    : `<a class="onnm-home-cta onnm-btn onnm-btn-primary" href="/terms" data-link>Create a free account with Google</a>`;
 
   main.insertAdjacentHTML(
     "beforeend",
     `
     <div class="onnm-home-grid">
       <div class="onnm-home-mission">
-        <section class="onnm-home-hero" style="--hero-img: url('${heroMoss}')">
+        <section class="onnm-home-hero">
           <p class="onnm-hero-eyebrow">Open bone X-ray research · ONNM v${MODEL_VERSION}</p>
           <h1 class="onnm-hero-title">Test the current model and help us train the next one.</h1>
           <p class="onnm-hero-subtitle">
-            ONNM v${MODEL_VERSION} screens bone X-rays for possible lesions, and creating
-            an account to use it is free.
+            ONNM v${MODEL_VERSION} screens bone X-rays for possible lesions, and creating an
+            account to use it costs nothing. The project is in early development and it
+            changes often, so what comes back is a research result rather than an answer.
           </p>
           <p class="onnm-hero-subtitle">
-            It's community-driven, and next we're working towards spotting all five main
-            types of bone cancer, plus an expert model you'll be able to chat with, and
-            more!
+            It runs on images people choose to share, which is what makes a next version
+            possible at all. Where we would like to take it is recognising individual
+            types of bone cancer rather than treating them as one category, and adding a
+            second model that explains in words why the scanner reached its answer, though
+            both are hard problems and neither is close yet.
           </p>
-          <div class="onnm-hero-points" aria-label="Account and contribution highlights">
-            <span>Free Google account</span>
-            <span>Optional, human-reviewed contributions</span>
-          </div>
         </section>
         ${cta}
         <p class="onnm-home-tool-note">This is a research tool only, not a medical device, and its output is not medical advice.</p>
@@ -124,7 +122,7 @@ export async function renderLanding(main, state) {
       <section class="onnm-home-community" aria-labelledby="community-heading">
         <div class="onnm-globe-heading">
           <span>Community reach</span>
-          <strong id="community-heading">Country-level activity</strong>
+          <h2 id="community-heading">Country-level activity</h2>
         </div>
         <div class="onnm-globe-host" id="globe-host">${globeMarkup}</div>
         <p class="onnm-globe-note" id="globe-note" aria-live="polite">Loading community activity…</p>
@@ -136,35 +134,39 @@ export async function renderLanding(main, state) {
       </section>
     </div>
 
-    <section class="onnm-metric-band" aria-labelledby="scan-benefits-heading">
-      <h2 id="scan-benefits-heading">What you receive after a scan</h2>
-      <div class="onnm-metric-grid">
-        <div class="onnm-metric-item">
-          <span class="onnm-metric-num">3-way</span>
-          <span class="onnm-metric-ci">Normal · benign · malignant</span>
-          <div class="onnm-metric-desc">Calibrated probabilities for each model class.</div>
-        </div>
-        <div class="onnm-metric-item">
-          <span class="onnm-metric-num">Grad-CAM</span>
-          <span class="onnm-metric-ci">Visual explanation</span>
-          <div class="onnm-metric-desc">A heatmap shows which part of the image influenced the result.</div>
-        </div>
-        <div class="onnm-metric-item">
-          <span class="onnm-metric-num">Private</span>
-          <span class="onnm-metric-ci">Consent before sharing</span>
-          <div class="onnm-metric-desc">You decide whether each processed image can be reviewed for research.</div>
-        </div>
+    <section class="onnm-scan-output" aria-labelledby="scan-output-heading">
+      <div class="onnm-section-heading">
+        <span>After a scan</span>
+        <h2 id="scan-output-heading">What the scanner gives you back</h2>
+      </div>
+      <div class="onnm-scan-output-copy">
+        <p>
+          An upload comes back with a calibrated probability for each of the three
+          classes the model knows, which are normal, benign and malignant, and with a
+          map drawn over the radiograph marking where it thinks a lesion is. That map
+          is produced by a part of the network trained specifically to locate lesions,
+          so it is the model answering where, rather than a picture of which pixels
+          moved the score.
+        </p>
+        <p>
+          Sometimes you get none of that, because when the model is not confident
+          enough the finding is held back and the result reads as inconclusive, and this
+          happens
+          on films that do contain a lesion as well as on healthy ones, so an
+          inconclusive result is not a quiet all-clear. Nothing you upload is stored
+          or shared unless you tick the box for that particular image.
+        </p>
       </div>
       <p class="onnm-metric-warning">
-        Every result must be reviewed by a qualified clinician, because this prototype
-        has no FDA, CE or MHRA clearance and must never direct patient care.
+        Every result needs a qualified clinician to read it, because this prototype has
+        no FDA, CE or MHRA clearance and must never direct patient care.
       </p>
     </section>
 
     <section class="onnm-terms" id="terms" aria-labelledby="terms-heading">
       <div class="onnm-section-heading">
         <span>Terms of use</span>
-        <strong id="terms-heading">What happens to an image you upload</strong>
+        <h2 id="terms-heading">What happens to an image you upload</h2>
       </div>
 
       <div class="onnm-terms-notice">
@@ -188,41 +190,42 @@ export async function renderLanding(main, state) {
 
       <ol class="onnm-terms-list">
         <li>
-          <strong>Research and education only.</strong> ONNM is not a medical
-          device, has no FDA, CE or MHRA clearance, and has not been clinically
-          validated. Never use its output to make, confirm or delay a clinical
-          decision.
+          <strong>This is for research and education only.</strong> ONNM is not a
+          medical device, it has no FDA, CE or MHRA clearance and it has not been
+          clinically validated, so its output must never be used to make, confirm or
+          delay a clinical decision.
         </li>
         <li>
-          <strong>Only upload images you are entitled to use.</strong> Do not
-          upload an identifiable patient radiograph. If an image shows a name, a
-          hospital number or any burned-in identifier, it does not belong here.
+          <strong>Only upload images you are entitled to use.</strong> An identifiable
+          patient radiograph does not belong here, and if an image carries a name, a
+          hospital number or any other burned-in identifier then it should not be
+          uploaded at all.
         </li>
         <li>
-          <strong>Nothing is shared unless you tick the box.</strong> Sharing is
-          off by default and is asked per image, because agreeing once says
-          nothing about the next file you open. An unshared scan is analysed and
-          the image is never written down.
+          <strong>Nothing is shared unless you tick the box.</strong> Sharing is off by
+          default and you are asked again for every image, because agreeing once says
+          nothing about the next file you open, and a scan you keep to yourself is
+          analysed and then the image is discarded.
         </li>
         <li>
-          <strong>A shared image is stored as a 256-pixel processed copy.</strong>
-          Never your original file, and never its metadata. DICOM tags are
-          stripped before anything is stored.
+          <strong>We keep a small processed copy rather than your original file.</strong>
+          A shared image is shrunk down before it is stored, so what we hold is coarse
+          enough that nobody could be identified from it, and any DICOM tags the file
+          arrived with are stripped out first.
         </li>
         <li>
-          <strong>Only three parties ever meet a shared image:</strong> you, the
-          single reviewer account that assigns its label, and the model it is
-          used to train. It is not published, sold or passed to anyone else.
+          <strong>Only three parties ever meet a shared image</strong>, which are you, the
+          single reviewer account that assigns its label, and the model it goes on to
+          train. It is not published, sold or passed to anyone else.
         </li>
         <li>
-          <strong>Refused images are deleted automatically.</strong> If a
-          reviewer rejects an upload, its stored copy is erased within seven
-          days.
+          <strong>Refused images are deleted automatically.</strong> If a reviewer rejects
+          an upload then its stored copy is erased within seven days.
         </li>
         <li>
-          <strong>Location is recorded at country level only.</strong> No IP
-          address is stored, and the map shows aggregated countries rather than
-          places.
+          <strong>Location is recorded at country level and nothing finer.</strong> No IP
+          address is stored, and the globe shows counts gathered up by country rather
+          than anywhere a person has been.
         </li>
       </ol>
     </section>
@@ -230,7 +233,7 @@ export async function renderLanding(main, state) {
     <section class="onnm-home-contributors" aria-labelledby="contributors-heading">
       <div class="onnm-section-heading">
         <span>Contributors</span>
-        <strong id="contributors-heading">People who shared approved research images</strong>
+        <h2 id="contributors-heading">People who shared approved research images</h2>
       </div>
       <div id="contributors" aria-live="polite">
         <p class="onnm-muted">Loading approved contributors…</p>

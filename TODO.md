@@ -415,6 +415,16 @@ is the guard working, not an obstacle to route around.
       does not address this. Spec: `.github/agents/bone-cancer-dataset-researcher.agent.md`.
 - [ ] **Correct the stale claims in `overview.md` and `MODEL_CARD.md`.** Both still
       describe the explanation as Grad-CAM at chance. That became false on 2026-09-04.
+      *Note added 2026-09-08:* this entry named only the two documents, and missed
+      that the **website itself** was making the same false claim to visitors. The
+      landing page carried a card headlined `Grad-CAM`, and `web/index.html` repeated
+      it in the JSON-LD description and the `<noscript>` block. Those are fixed. Two
+      places are deliberately left alone: `web/src/pages/scanner.js` keeps Grad-CAM
+      wording as the fallback for an `overlay.kind` the server no longer sends, which
+      is correct defensive behaviour for a cached client, and `web/src/pages/terms.js`
+      still describes the heat map the old way because changing Terms text means
+      bumping `TERMS_VERSION` in two files and re-consenting every account, which is
+      an owner and GRC decision rather than a copy edit.
 - [ ] **Feature 3: the withhold gate** (`src/onnm/plausibility.py`, not yet written).
       Classifier says lesion, locator finds nothing compact -> withhold and say why. Now
       implementable, since the locator exists. It must ship together with the
@@ -786,11 +796,41 @@ first: the dataset does not currently support the subtypes wanted.**
 From the owner's website list, 2026-08-29. All four were marked **x**, not finished.
 This is polish on top of Yasmine's redesign, not a second redesign.
 
-- [ ] **A custom favicon.** `web/index.html` currently ships `<link rel="icon"
-      href="data:," />`, a deliberate blank that stops the browser requesting
-      `/favicon.ico` and 404ing. A real mark replaces it. Ship an SVG plus a PNG
-      fallback from `web/public/`, and remember the tab icon is the only branding a
-      pinned tab shows.
+- [x] **The site had been rendering in the wrong fonts since the Streamlit removal.**
+      *Found and fixed 2026-09-08.* `theme.css` opened with
+      `@import url("https://fonts.googleapis.com")`, the bare origin, which answers
+      404, so Inter and JetBrains Mono never loaded and every visitor read the page in
+      Segoe UI or Arial. The cause was a regex in `scripts/extract_theme_css.py` that
+      matched the first `fonts.googleapis` href in `theme.py` and so took the
+      `preconnect` rather than the `css2?family=...` stylesheet. It went unnoticed
+      because the generator could not be run at all: `theme.py` imports Streamlit at
+      module scope and Streamlit was removed in `c63dbc3`, so regenerating died on
+      `ModuleNotFoundError`.
+- [x] **The visitor-facing copy was rewritten against the owner's `stop-slop-v3`
+      skill.** *Done 2026-09-09.* Covers the landing page, the scanner, the profile
+      page, the Terms and the Privacy notice: sentence fragments became full
+      sentences, the "and more!" enthusiasm went, one banned adverb went, and the
+      three-card "what you receive" grid was replaced with prose that also admits the
+      scanner sometimes withholds a finding. The stored image's pixel dimension was
+      removed from every visitor-facing surface, because it is a number a reader
+      cannot act on; it stays in `MODEL_CARD.md` and in the `/admin` reviewer console,
+      where it is operationally useful. Rewriting the two legal documents bumped
+      `TERMS_VERSION` to `2026-09-09` in both `web/src/pages/terms.js` and
+      `worker/lib/terms.js`, and **`TERMS_MATERIAL_SINCE` was deliberately left at
+      `2026-08-30` so nobody is re-prompted**, since no obligation changed. Recorded
+      in `compliance/TERMS_REVIEW_PACK.md` §0 for the GRC reviewer to disagree with.
+- [x] **`theme.css` is hand-maintained now, and the generator is gone.** Commit
+      `7c174a1` had already hand-edited the supposedly generated file, so running the
+      generator would have reverted `.onnm-shell` from 1600px to 1100px and deleted
+      the `--cream`, `--cream-hv` and `--header-bg` tokens the site depends on. It was
+      a trap rather than a tool and has been removed; recover it with
+      `git checkout <sha> -- scripts/extract_theme_css.py` if it is ever wanted back.
+      Nothing in CI referenced it.
+
+- [x] **A custom favicon.** *Done in `7c174a1`, never ticked here.* `web/public/`
+      carries `favicon.ico`, 16px and 32px PNGs, the 180px Apple touch icon and the
+      192/512 Android icons, and `web/index.html` links all of them alongside
+      `site.webmanifest`. The `data:,` blank this entry described is long gone.
 - [ ] **The website title.** The tab currently reads `OsteoNeuralNetwork`. If this
       changes, change it in five places or the site will contradict itself:
       `<title>`, `og:title`, `twitter:title`, the JSON-LD `name`, and the `<h1>` in
@@ -805,36 +845,43 @@ This is polish on top of Yasmine's redesign, not a second redesign.
       and a number a visitor can catch out costs more than an empty tile. The
       defensible version keeps the counts true and changes what is counted or how it
       is labelled. Logged under "Decisions still owed by a human".
-- [ ] **Extend the width of the page.** One lever: `.onnm-shell { max-width: 1100px }`
-      in `web/src/styles/theme.css`. Raising it alone will not fix it, because the
-      hero, the lede and the footer each carry their own caps (`max-width: 720px` on
-      the title, `620px` on the subtitle, `84ch` on the footer text), so the content
-      would stay narrow inside a wider shell. Widen the shell *and* audit those caps
-      together.
-- [ ] **Fix how compactly the page sits in the viewport.** Same root cause as above and
-      most visible on a large monitor: the layout does not fill the page. Check the
-      landing grid (`.onnm-home-grid`) and the globe column at 1440px and 1920px, not
-      only at the breakpoints already in the stylesheet, which stop at
-      `max-width: 900px` and below.
-- [ ] **Rewrite the v0.1.1 description under "Test the current model and help us train
-      the next one".** It should say plainly that the project is in **early
-      development and always changing**. The string lives in `renderLanding()` in
-      `web/src/pages/landing.js`, in `.onnm-hero-subtitle`; `MODEL_VERSION` at the top
-      of that file feeds the eyebrow, the lede and the call to action, so the version
-      number itself only needs changing once.
-- [ ] **Say what the next big version is working towards**, on the landing page,
-      clearly marked as planned and not built. Two things, in the owner's framing:
-      1. **Detecting the different types of bone cancer**, the main five.
-      2. **A second model of our own, trained specifically on deep understanding of
-         bone cancer, that gives its opinion and explains in words why the scanner
-         decided what it did**, instead of only the heatmap used today.
-      Write "scanner" rather than "computer vision model" in visitor-facing copy.
-      Two cautions before this goes up. The five rare malignancies wanted here are
-      **absent from BTXRD entirely** (see the resolved £10 decision below), so
-      this is a sourcing problem, not a training-run problem. And the current
-      explanation layer is weaker than it looks: Grad-CAM localisation is **roughly at
-      chance**, so promising a written rationale on top of it promises more than the
-      system can currently support. Phrase it as a roadmap, with no date.
+- [x] **Extend the width of the page.** *Shell widened in `7c174a1`, caps audited
+      2026-09-08.* `.onnm-shell` is `max-width: 1600px`. The inner caps this entry
+      warned about have been moved onto character units, so they scale with the type
+      rather than pinning it: the hero title is `20ch` and the subtitle `56ch`.
+- [ ] **Fix how compactly the page sits in the viewport.** *Partly addressed
+      2026-09-08 and still open.* The hero was a card with a hard `min-height: 410px`
+      and a `720px` title cap, so it could neither fill a wide screen nor shrink
+      honestly; it is now an unboxed typographic block on character-unit caps. What
+      has still not happened is anyone opening the page at 1440px and 1920px to look,
+      which needs a browser rather than a stylesheet reading. The breakpoints still
+      stop at `max-width: 900px` and below.
+- [x] **Rewrite the description under "Test the current model and help us train the
+      next one".** *Done 2026-09-08.* The first `.onnm-hero-subtitle` now says the
+      project is in early development and changes often, and that what comes back is
+      a research result rather than an answer.
+- [x] **Say what the next big version is working towards.** *Done 2026-09-08.* The
+      second `.onnm-hero-subtitle` names both items in the owner's framing, telling
+      apart the five main types of bone cancer and a second model that says in words
+      why the scanner decided what it did, and closes with "Neither of those is
+      finished yet" so it reads as a roadmap with no date attached. The copy says
+      "scanner" rather than "computer vision model", as asked. The caution recorded
+      here about promising a written rationale on top of a chance-level explanation
+      has weakened since it was written, because the lesion head replaced Grad-CAM on
+      2026-09-04 and scores 0.7228 on the pointing game, but the sourcing problem
+      behind the five subtypes is unchanged: they are absent from BTXRD entirely.
+
+- [x] **Purge the dead CSS.** *Done 2026-09-09.* 63 of `theme.css`'s 104 rules and 5
+      of `components.css`'s 176 had no user left in the markup, so they are gone: the
+      legacy full-bleed hero, the `.onnm-stats` row, the `.gd-*` masthead and verdict
+      card, the `.onnm-nav-*` and `.onnm-appbar-*` chrome, the Streamlit
+      `[data-baseweb]` input overrides, and the media-query entries that only sized
+      those. `theme.css` went from 519 lines to 243. It was done rule by rule rather
+      than class by class, because `.onnm-account-avatar` shares a rule with the live
+      `.onnm-contributor-avatar` and a delete by name would have taken the contributor
+      cards down with it. The check that it is safe: every class appearing in a
+      `class="..."` attribute or a `classList` call still resolves to at least one
+      rule, asserted after the edit.
 
 ### Medium: app & delivery
 
