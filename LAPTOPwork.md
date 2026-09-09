@@ -120,23 +120,99 @@ visible. Scope the media-query rule to `.onnm-home-hero .onnm-hero-title` in
 
 ### 2. The globe generator, which is an armed trap
 
-**This is the most important item here.** `web/src/globe/globe.js` is generated
-from `src/components/globe.py` by `scripts/extract_globe_module.py`, and unlike
-the theme generator **it still runs**. Running it reverts commit `d0e1078` and
-reintroduces the bug where Belgium's marker filled France and Singapore's filled
-Malaysia.
+**This is the most important item here. Read it fully before touching the globe.**
 
-I hit this by running the script during research; it overwrote the file and was
-reverted, so the tree is clean, but anyone who runs it breaks the live globe.
+#### The situation in one paragraph
 
-**Decision: keep the generator, fix its source.** Port `d0e1078` backwards into
-`src/components/globe.py` so the emitted JavaScript imports `COUNTRY_MAP_IDS`
-from `web/src/globe/country-ids.js` and resolves a marker to its polygon by ISO
-country code, rather than by the old `geoContains` point-in-polygon test.
+`web/src/globe/globe.js` is not written by hand. It is generated from a
+JavaScript string embedded inside `src/components/globe.py`, by
+`scripts/extract_globe_module.py`. At some point someone fixed a bug directly in
+the generated `globe.js` and committed it (`d0e1078`) without making the same
+fix in `globe.py`. The two have been out of sync ever since. **The generator
+still runs perfectly well**, so anyone who runs it silently overwrites the fix
+and puts the bug back into the live site. Unlike the theme generator, which was
+already broken and therefore harmless, this one works, which is what makes it
+dangerous.
 
-**Acceptance test, and it is the whole point:** after the edit, running
-`python scripts/extract_globe_module.py` must leave `git status` clean. Worth
-adding as a test so the two cannot drift again.
+I triggered this during research, it overwrote the file, and I reverted it. The
+tree is clean. But the trap is still set.
+
+#### What the bug actually is
+
+The globe fills a country's shape green when that country has activity. To do
+that it has to decide, for each country polygon on the map, which markers belong
+to it.
+
+**The old, broken way** asked a geometry question: "does this marker's
+coordinate fall inside this polygon?", using `d3.geoContains`. That sounds
+reasonable and is wrong, because it answers a question about *identity* with a
+test about *location*. It failed in three different ways:
+
+- **Belgium.** Its centroid sits a fraction outside Belgium's own border at the
+  map's resolution, so it landed inside France instead. The whole of France lit
+  up green, including French Guiana on the other side of the Atlantic, and
+  Belgium stayed grey.
+- **Singapore.** Its centroid falls inside Malaysia's polygon at this
+  resolution, so Singapore's activity filled Malaysia.
+- **Bahrain, Malta, Mauritius, the Maldives, New Zealand and the Philippines.**
+  Their centroids fall in water between islands, so they matched no polygon at
+  all and filled nothing.
+
+**The current, correct way** asks an identity question instead. Every marker
+already carries `country`, the ISO 3166-1 alpha-2 code, set server-side by
+`worker/lib/geo.js`. `web/src/globe/country-ids.js` maps that code to the
+country's feature id in `countries-110m.json`. So the match is a dictionary
+lookup on a code, and geometry never gets a vote. A country either is Belgium or
+it is not.
+
+#### Exactly what to change
+
+The fix is to make `globe.py` emit the code that `globe.js` already contains.
+Two edits, both inside the JavaScript template string in `globe.py`:
+
+**Edit 1, add the import.** `globe.js:26` has a third import that `globe.py`
+does not emit:
+
+    import { COUNTRY_MAP_IDS } from "./country-ids.js";
+
+It goes after the `d3-geo` and `topojson-client` imports.
+
+**Edit 2, replace the lookup.** `src/components/globe.py:566-577` currently
+emits the `geoContains` version. It must emit the code-based version instead,
+which is at `web/src/globe/globe.js:152-166`. Copy that block, comment included,
+since the comment explains why the code exists.
+
+**The one thing that will trip you up:** the JavaScript in `globe.py` lives
+inside a Python f-string, so **every literal `{` and `}` in the JS must be
+doubled** to `{{` and `}}`. Look at the surrounding lines and match them. Getting
+this wrong produces either a `KeyError` at generation time or subtly mangled
+JavaScript.
+
+**What does *not* need changing.** `_merge_country_markers` in `globe.py` does
+not carry a `country` field, and that is fine. The filter runs over `MARKERS`,
+the raw list from the API (`globe.js:86`), which does carry `country`. The merged
+`DISPLAY_MARKERS` list (`globe.js:87`) is only used for drawing dots and
+tooltips, which never need the code. I traced this specifically because the
+mismatch looks alarming; the shipped code is correct.
+
+#### How to know you got it right
+
+    python scripts/extract_globe_module.py
+    git status
+
+**`git status` must come back clean.** If the generator reproduces the shipped
+file byte for byte, the two are back in sync and the trap is disarmed. That is a
+stronger check than reading the diff, and it should be added as a test so this
+cannot happen a third time.
+
+#### One more thing, while you are in there
+
+`web/src/globe/country-ids.js` says in its own header that
+`tests/globe-countries.test.mjs` "fails if the two drift apart". **That file does
+not exist anywhere in the repository.** I searched. So the safety net that file
+claims to have does not exist, which is part of how the drift went unnoticed.
+Either write that test or correct the comment, and do not trust it in the
+meantime.
 
 `globe.py` does not import Streamlit at module scope, so the generator runs
 without it and will keep running after item 3.
@@ -298,7 +374,9 @@ community-trained version once the loop has run.
 ## Verification, in this order
 
 1. `python scripts/extract_globe_module.py` then `git status` — **must be clean**
-   once item 2 is done. This is the acceptance test for the globe fix.
+   once item 2 is done. This is the acceptance test for the globe fix. Until
+   item 2 is done, **do not run that script**: it reverts `d0e1078` and breaks
+   country attribution on the live globe.
 2. `.venv/Scripts/python.exe -m pytest -q` — expect 565 passed, 1 skipped,
    roughly two minutes.
 3. `.venv/Scripts/python.exe -m ruff check .`
