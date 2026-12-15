@@ -30,6 +30,7 @@ from __future__ import annotations
 import json
 import logging
 import math
+import re
 import urllib.request
 from pathlib import Path
 
@@ -39,6 +40,28 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 ASSETS_DIR = Path(__file__).parent / "assets"
+
+# ISO 3166-1 alpha-2 -> feature id in countries-110m.json. The web build imports
+# this table as a module; the Python page inlines the same table, so both select
+# a country's shape by its code and never by where its marker happens to land.
+COUNTRY_IDS_JS = (
+    Path(__file__).resolve().parents[2] / "web" / "src" / "globe" / "country-ids.js"
+)
+_COUNTRY_ID_ENTRY = re.compile(r'"([A-Z]{2})":\s*"(\d+)"')
+
+
+def _country_map_ids() -> dict[str, str]:
+    """Read the code -> map id table that web/src/globe/country-ids.js exports.
+
+    Returns an empty table if the file is missing, which leaves countries
+    unfilled rather than filled by a guess.
+    """
+    try:
+        source = COUNTRY_IDS_JS.read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    table = source[source.find("COUNTRY_MAP_IDS = {") :]
+    return dict(_COUNTRY_ID_ENTRY.findall(table))
 
 # Pinned CDN versions — bump only these two constants to upgrade.
 _ASSETS: dict[str, str] = {
@@ -59,19 +82,58 @@ _ASSETS: dict[str, str] = {
 # Sample markers used when the backend is unreachable or the migration has not
 # run.  These are plausible illustrative counts, not real data.
 SAMPLE_MARKERS: list[dict] = [
-    {"lat": 51.5, "lng": -0.1, "label": "United Kingdom", "count": 14, "layer": "signup"},
-    {"lat": 40.4, "lng": -3.7, "label": "Spain", "count": 9, "layer": "signup"},
-    {"lat": 35.9, "lng": 104.2, "label": "China", "count": 18, "layer": "signup"},
-    {"lat": 37.1, "lng": -95.7, "label": "United States", "count": 32, "layer": "signup"},
-    {"lat": -14.2, "lng": -51.9, "label": "Brazil", "count": 11, "layer": "signup"},
-    {"lat": 48.9, "lng": 2.3, "label": "France", "count": 7, "layer": "signup"},
-    {"lat": 52.5, "lng": 13.4, "label": "Germany", "count": 8, "layer": "signup"},
-    {"lat": 35.7, "lng": 139.7, "label": "Japan", "count": 6, "layer": "signup"},
-    {"lat": 28.6, "lng": 77.2, "label": "India", "count": 15, "layer": "signup"},
-    {"lat": 51.5, "lng": -0.1, "label": "United Kingdom", "count": 6, "layer": "contributor"},
-    {"lat": 37.1, "lng": -95.7, "label": "United States", "count": 12, "layer": "contributor"},
-    {"lat": 35.9, "lng": 104.2, "label": "China", "count": 7, "layer": "contributor"},
-    {"lat": 28.6, "lng": 77.2, "label": "India", "count": 5, "layer": "contributor"},
+    {
+        "lat": 51.5, "lng": -0.1, "label": "United Kingdom", "country": "GB",
+        "count": 14, "layer": "signup",
+    },
+    {
+        "lat": 40.4, "lng": -3.7, "label": "Spain", "country": "ES",
+        "count": 9, "layer": "signup",
+    },
+    {
+        "lat": 35.9, "lng": 104.2, "label": "China", "country": "CN",
+        "count": 18, "layer": "signup",
+    },
+    {
+        "lat": 37.1, "lng": -95.7, "label": "United States", "country": "US",
+        "count": 32, "layer": "signup",
+    },
+    {
+        "lat": -14.2, "lng": -51.9, "label": "Brazil", "country": "BR",
+        "count": 11, "layer": "signup",
+    },
+    {
+        "lat": 48.9, "lng": 2.3, "label": "France", "country": "FR",
+        "count": 7, "layer": "signup",
+    },
+    {
+        "lat": 52.5, "lng": 13.4, "label": "Germany", "country": "DE",
+        "count": 8, "layer": "signup",
+    },
+    {
+        "lat": 35.7, "lng": 139.7, "label": "Japan", "country": "JP",
+        "count": 6, "layer": "signup",
+    },
+    {
+        "lat": 28.6, "lng": 77.2, "label": "India", "country": "IN",
+        "count": 15, "layer": "signup",
+    },
+    {
+        "lat": 51.5, "lng": -0.1, "label": "United Kingdom", "country": "GB",
+        "count": 6, "layer": "contributor",
+    },
+    {
+        "lat": 37.1, "lng": -95.7, "label": "United States", "country": "US",
+        "count": 12, "layer": "contributor",
+    },
+    {
+        "lat": 35.9, "lng": 104.2, "label": "China", "country": "CN",
+        "count": 7, "layer": "contributor",
+    },
+    {
+        "lat": 28.6, "lng": 77.2, "label": "India", "country": "IN",
+        "count": 5, "layer": "contributor",
+    },
 ]
 
 
@@ -168,15 +230,19 @@ def _normalise_markers(markers: list[dict]) -> list[dict]:
             or layer not in {"signup", "contributor"}
         ):
             continue
-        clean.append(
-            {
-                "lat": round(lat, 3),
-                "lng": round(lng, 3),
-                "label": str(marker.get("label") or "Country")[:80],
-                "count": count,
-                "layer": layer,
-            }
-        )
+        entry = {
+            "lat": round(lat, 3),
+            "lng": round(lng, 3),
+            "label": str(marker.get("label") or "Country")[:80],
+            "count": count,
+            "layer": layer,
+        }
+        # The ISO 3166-1 alpha-2 code selects the shape to fill. Anything that
+        # is not exactly two capital letters is dropped, not passed through.
+        country = marker.get("country")
+        if isinstance(country, str) and re.fullmatch(r"[A-Z]{2}", country):
+            entry["country"] = country
+        clean.append(entry)
     return clean
 
 
@@ -506,6 +572,7 @@ def _build_html(
   // country, while retaining both counts for its tooltip.
   const DISPLAY_MARKERS = {display_markers_json};
   const WORLD   = {world_json};
+  const COUNTRY_MAP_IDS = {_json_for_script(_country_map_ids())};
   const AUTO_ROTATE = {str(auto_rotate).lower()};
 
   // ── Canvas setup ──────────────────────────────────────────────────────────
@@ -563,11 +630,14 @@ def _build_html(
     }} catch(e) {{ console.warn('topojson parse error', e); }}
   }}
 
-  // Resolve each aggregated country marker to its map polygon once. Keeping
-  // this outside draw() avoids repeating geoContains work during animation.
+  // Resolve each country marker to its map polygon once, by country code
+  // rather than by geometry. Asking which polygon contained a marker's
+  // coordinate answered a question about identity with a point-in-polygon
+  // test, and got it wrong: Belgium's marker filled France, and Singapore's
+  // fills Malaysia even from a perfect centroid. See country-ids.js.
   const activeCountries = countries.map(feature => {{
-    const activity = MARKERS.filter(marker =>
-      d3geo.geoContains(feature, [marker.lng, marker.lat])
+    const activity = MARKERS.filter(
+      marker => COUNTRY_MAP_IDS[marker.country] === String(feature.id)
     );
     if (!activity.length) return null;
     return {{
