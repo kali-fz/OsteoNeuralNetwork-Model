@@ -184,7 +184,7 @@ hr { border-top:1px solid var(--line-s); }
 }
 
 /* ── Responsive ──────────────────────────────────────────────────────────── */ @media (max-width: 768px) {
-  .onnm-hero-title { font-size: clamp(32px,8vw,52px); }
+  .onnm-home-hero .onnm-hero-title { font-size: clamp(32px,8vw,52px); }
   .onnm-hero-subtitle { max-width: 100%; }
 }
 
