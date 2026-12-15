@@ -413,7 +413,11 @@ is the guard working, not an obstacle to route around.
       Candidates to licence-check, none confirmed: LERA (Stanford, lower-extremity,
       directly the failing anatomy), FracAtlas, OAI/MOST. MURA is **upper-limb only** and
       does not address this. Spec: `.github/agents/bone-cancer-dataset-researcher.agent.md`.
-- [ ] **Correct the stale claims in `overview.md` and `MODEL_CARD.md`.** Both still
+- [x] **Correct the stale claims in `overview.md` and `MODEL_CARD.md`.**
+      *Closed 2026-12-15: there were none left.* The 12 Grad-CAM mentions counted on
+      2026-09-08 were counted, not read. Commit `1d527a8` had already fixed both files,
+      and every remaining mention correctly describes Grad-CAM as a retained fallback.
+      The owner has said to leave them alone. Original entry kept below. Both still
       describe the explanation as Grad-CAM at chance. That became false on 2026-09-04.
       *Note added 2026-09-08:* this entry named only the two documents, and missed
       that the **website itself** was making the same false claim to visitors. The
@@ -882,6 +886,25 @@ This is polish on top of Yasmine's redesign, not a second redesign.
       cards down with it. The check that it is safe: every class appearing in a
       `class="..."` attribute or a `classList` call still resolves to at least one
       rule, asserted after the edit.
+- [x] **Three mobile fixes.** *Done 2026-12-15.* (1) The scanner-output prose grid
+      used a fixed `minmax(320px, 1fr)` track, which with the shell's 24px padding does
+      not fit a 360px phone and scrolled the whole page sideways; it is now
+      `minmax(min(320px, 100%), 1fr)`. (2) The mobile hero title size had never applied:
+      the `@media (max-width: 768px)` rule was `.onnm-hero-title` (0,1,0) and lost to
+      `.onnm-home-hero .onnm-hero-title` (0,2,0), so a 360px phone got 44px instead of
+      32px. The media rule now uses the same selector. (3) The call to action is full
+      width below 680px.
+- [x] **Name the lesion map on the homepage.** *Done 2026-12-15.* A labelled
+      "Lesion map." line in "What the scanner gives you back", reusing the existing
+      prose styles. The DenseNet-121 classifier is still what decides the verdict;
+      the lesion map is what replaced Grad-CAM as the picture.
+- [ ] **The globe generator drift.** `src/components/globe.py` still emits the old
+      `d3.geoContains` country lookup that `d0e1078` fixed by hand in
+      `web/src/globe/globe.js`, so **do not run `scripts/extract_globe_module.py`**
+      until `globe.py` is fixed. Being handled in its own pull request, separate from
+      the redesign, together with a test that regenerating reproduces `globe.js` byte
+      for byte. `web/src/globe/country-ids.js` claims a
+      `tests/globe-countries.test.mjs` exists; it does not.
 
 ### Medium: app & delivery
 
@@ -916,6 +939,29 @@ This is polish on top of Yasmine's redesign, not a second redesign.
 - [ ] Native PDF export (only if users ask)
 
 ### Low: housekeeping
+
+- [x] **Removed the Streamlit dependency cluster.** *Done 2026-12-15.* `streamlit`,
+      `altair`, `Authlib`, `httpx` and `itsdangerous` are gone from `requirements.txt`,
+      `requirements-cuda.txt`, `requirements-rocm.txt` and the `app` extra in
+      `pyproject.toml`. Nothing on the serving path imported any of them; the last
+      three had no import anywhere. `matplotlib` and `seaborn` stay, for `src/report.py`
+      and the training plots.
+- [ ] **Delete the unreachable Streamlit modules, later.** `src/theme.py`,
+      `src/oauth.py`, `src/github_stats.py`, `src/components/charts.py`,
+      `src/components/location_capture.py`, and the Streamlit half of
+      `src/components/globe.py` (which is also the globe generator's source, so settle
+      the generator first). Their four test files go with them
+      (`test_theme_injection.py`, `test_oauth_accounts.py`, `test_globe_fallback.py`,
+      `test_github_stats.py`), which drops about 51 tests, all covering code nothing
+      reaches. Kept for now so that is a deliberate decision rather than a side effect.
+- [ ] **`overview.md`'s repository layout table still describes Streamlit**, which was
+      removed in `c63dbc3`: `community_ui.py`, `review_app.py` and the `streamlit run`
+      instructions near line 356 describe files that no longer exist. The `theme.py`
+      row was corrected 2026-12-15; the rest needs a proper rewrite.
+- [x] **`assets/hero-moss.svg` is kept on purpose.** It is unreferenced, so a cleanup
+      will flag it as an orphan. Do not delete it. It is the 1440x560 decorative moss
+      texture (SVG fractal noise, `aria-hidden`) that was the green wash behind the old
+      hero, and is kept in case that look is wanted back.
 
 - [ ] **Walk the community loop once end to end.** Sign in → upload with sharing ticked →
       review and label it in `review_app.py` → `python scripts/sync_community.py --dry-run`
