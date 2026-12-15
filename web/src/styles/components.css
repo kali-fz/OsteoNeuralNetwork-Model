@@ -896,3 +896,31 @@
 @media (max-width: 680px) {
   .onnm-terms-gate { padding: 18px; }
 }
+
+/* --- Model versions (/versions) ----------------------------------------- */
+
+.onnm-version-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.onnm-version-head h2 { margin: 0; font-family: var(--mono); font-size: 1.3rem; }
+.onnm-version-status {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+.onnm-version-status.is-serving { background: var(--green); border-color: var(--green); color: var(--white); }
+.onnm-version-status.is-held { border-color: #9b3b2e; color: #9b3b2e; }
+.onnm-version-held { border-left: 3px solid #9b3b2e; padding-left: 12px; }
+.onnm-version-metrics th[scope="row"] {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.85rem;
+  color: var(--ink);
+  font-weight: 500;
+}
+.onnm-version-delta { font-variant-numeric: tabular-nums; font-weight: 600; }
+.onnm-version-delta.is-up { color: var(--green); }
+.onnm-version-delta.is-down { color: #9b3b2e; }

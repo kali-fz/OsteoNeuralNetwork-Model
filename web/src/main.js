@@ -25,6 +25,7 @@ import { renderProfile } from "./pages/profile.js";
 import { renderAdmin } from "./pages/admin.js";
 import { renderTerms } from "./pages/terms.js";
 import { renderPrivacy } from "./pages/privacy.js";
+import { renderVersions } from "./pages/versions.js";
 
 const ROUTES = {
   "/": renderLanding,
@@ -33,6 +34,7 @@ const ROUTES = {
   "/admin": renderAdmin,
   "/terms": renderTerms,
   "/privacy": renderPrivacy,
+  "/versions": renderVersions,
 };
 
 const SITE_TITLE = "OsteoNeuralNetwork";
@@ -51,6 +53,7 @@ const ROUTE_TITLES = {
   "/admin": `Review queue · ${SITE_TITLE}`,
   "/terms": `Terms of use · ${SITE_TITLE}`,
   "/privacy": `Privacy notice · ${SITE_TITLE}`,
+  "/versions": `Model versions · ${SITE_TITLE}`,
 };
 
 /**
@@ -232,6 +235,7 @@ function renderFooter() {
       <nav class="onnm-legal-links" aria-label="Legal and privacy information">
         <a href="/terms" data-link>Terms of use</a>
         <a href="/privacy" data-link>Privacy notice</a>
+        <a href="/versions" data-link>Model versions</a>
         <a href="#legal-medical">Medical notice</a>
         <a href="#legal-governance">Governance</a>
         <a href="#legal-cookies">Session notice</a>
