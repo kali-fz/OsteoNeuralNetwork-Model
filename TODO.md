@@ -898,13 +898,12 @@ This is polish on top of Yasmine's redesign, not a second redesign.
       "Lesion map." line in "What the scanner gives you back", reusing the existing
       prose styles. The DenseNet-121 classifier is still what decides the verdict;
       the lesion map is what replaced Grad-CAM as the picture.
-- [ ] **The globe generator drift.** `src/components/globe.py` still emits the old
-      `d3.geoContains` country lookup that `d0e1078` fixed by hand in
-      `web/src/globe/globe.js`, so **do not run `scripts/extract_globe_module.py`**
-      until `globe.py` is fixed. Being handled in its own pull request, separate from
-      the redesign, together with a test that regenerating reproduces `globe.js` byte
-      for byte. `web/src/globe/country-ids.js` claims a
-      `tests/globe-countries.test.mjs` exists; it does not.
+- [x] **The globe generator drift.** *Fixed in PR #2 (`33b83ba`), 2026-12-15.*
+      `src/components/globe.py` had kept emitting the old `d3.geoContains` country
+      lookup that `d0e1078` fixed by hand in `web/src/globe/globe.js`, so running
+      `scripts/extract_globe_module.py` silently reverted the fix. It now emits the
+      country-code lookup, and `tests/test_globe_generator.py` fails if regenerating
+      would change `globe.js`.
 
 ### Medium: app & delivery
 
