@@ -14,9 +14,15 @@ substitution below is asserted, so if the Python is edited in a way that moves
 one of these lines, this script fails loudly instead of emitting something
 subtly wrong.
 
-    python scripts/extract_globe_module.py
+    python scripts/extract_globe_module.py           # write the files
+    python scripts/extract_globe_module.py --check   # exit 1 if they drift
 
-Run it again after changing the globe in Python, and commit the result.
+Run it again after changing the globe in Python, and commit the result. Fix
+the globe in globe.py, never in the generated files: a fix made only in
+globe.js is silently reverted the next time this runs, which is how the
+country-code fix from d0e1078 came close to being lost.
+tests/test_globe_generator.py fails whenever the committed output differs
+from what this script would write.
 """
 
 from __future__ import annotations
@@ -46,15 +52,17 @@ HEADER = '''/**
  *
  * WHAT A MARKER IS ALLOWED TO BE
  * ------------------------------
- * lat, lng, label, count, layer -- and nothing else. No user id, no email, no
- * timestamp, no sub-country coordinate. The coordinates are country centroids
- * with a fixed per-country jitter applied server-side by worker/lib/geo.js.
+ * lat, lng, label, country, count, layer -- and nothing else. No user id, no
+ * email, no timestamp, no sub-country coordinate. The coordinates are country
+ * centroids exactly, computed server-side by worker/lib/geo.js; `country` is
+ * the ISO 3166-1 alpha-2 code, which is what selects the shape to fill.
  * The browser Geolocation API is never called, and no IP address exists
  * anywhere in this path to be revealed.
  */
 
 import * as geo from "d3-geo";
 import * as topojson from "topojson-client";
+import { COUNTRY_MAP_IDS } from "./country-ids.js";
 
 /**
  * Collapse the two layers into one marker per country, keeping both counts.
@@ -197,7 +205,8 @@ def load_globe_module():
     return module
 
 
-def main() -> int:
+def render() -> dict[pathlib.Path, str]:
+    """Return the exact text of each generated file, keyed by its path."""
     globe = load_globe_module()
 
     html = globe._build_html(
@@ -253,14 +262,34 @@ def main() -> int:
         assert count == 1, f"expected exactly one {old!r}, found {count}"
         body = body.replace(old, new, 1)
 
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(HEADER + body + FOOTER, encoding="utf-8")
-    OUT_CSS.write_text(css + "\n", encoding="utf-8")
-    OUT_MARKUP.write_text("\n".join(markup).strip() + "\n", encoding="utf-8")
+    return {
+        OUT: HEADER + body + FOOTER,
+        OUT_CSS: css + "\n",
+        OUT_MARKUP: "\n".join(markup).strip() + "\n",
+    }
 
-    print(f"wrote {OUT.relative_to(REPO)} ({len((HEADER + body + FOOTER).splitlines())} lines)")
-    print(f"wrote {OUT_CSS.relative_to(REPO)} ({len(css.splitlines())} lines)")
-    print(f"wrote {OUT_MARKUP.relative_to(REPO)} ({len(markup)} lines)")
+
+def main(argv: list[str] | None = None) -> int:
+    check = "--check" in (sys.argv[1:] if argv is None else argv)
+    outputs = render()
+
+    if check:
+        stale = [
+            path
+            for path, text in outputs.items()
+            if not path.exists() or path.read_text(encoding="utf-8") != text
+        ]
+        for path in stale:
+            print(f"out of date: {path.relative_to(REPO)}")
+        if stale:
+            print("globe.py and the generated globe files disagree; fix globe.py.")
+        return 1 if stale else 0
+
+    for path, text in outputs.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        # newline="\n" so a Windows checkout writes the same bytes git holds.
+        path.write_text(text, encoding="utf-8", newline="\n")
+        print(f"wrote {path.relative_to(REPO)} ({len(text.splitlines())} lines)")
     return 0
 
 
