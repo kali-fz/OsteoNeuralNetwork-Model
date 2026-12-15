@@ -75,6 +75,25 @@ def _run(command: list[str], *, what: str) -> bool:
     return True
 
 
+def _find_run_dir(reports: Path, tag: str) -> Path | None:
+    """The directory ``train.py --tag <tag>`` just wrote, or None.
+
+    ``onnm.utils.run_dir`` appends its own timestamp, so the folder is
+    ``<tag>-YYYYMMDD-HHMMSS`` rather than ``<tag>``. Looking for the bare tag
+    found nothing, and the 2026-12-15 cycle stopped there after claiming its
+    rows and training successfully. The tag carries this cycle's own stamp, so
+    a match can only be this cycle's run; the newest wins if there are several.
+    """
+    candidates = sorted(
+        (path for path in reports.glob(f"{tag}-*") if path.is_dir()),
+        key=lambda path: path.name,
+    )
+    exact = reports / tag
+    if not candidates and exact.is_dir():
+        return exact
+    return candidates[-1] if candidates else None
+
+
 def _approved_waiting(client: CommunityClient, limit: int) -> int:
     """How many approved rows are unclaimed. A dry-run export, so nothing moves."""
     result = client.export_batch(limit=limit, dry_run=True)
@@ -166,13 +185,13 @@ def main() -> int:
     ):
         return 1
 
-    # Splits must be recut: the manifest just gained rows, and a stale
-    # splits.json would silently leave every one of them out of training.
-    if not _run(
-        [PYTHON, str(SCRIPTS / "make_splits.py")],
-        what="Recutting splits (community rows are pinned to train)",
-    ):
-        return 1
+    # No split recut. Community rows carry their own `split` column in
+    # controls_manifest.csv, which build_records reads directly, so they reach
+    # training without touching splits.json. Recutting it (make_splits.py
+    # --force) would reshuffle BTXRD's val and test sets and make this
+    # version's scores incomparable with every one before it. The step that
+    # used to be here ran make_splits.py without --force, which refuses to
+    # overwrite and so never did anything.
 
     train_command = [
         PYTHON, str(SCRIPTS / "train.py"),
@@ -185,7 +204,10 @@ def main() -> int:
     if not _run(train_command, what=f"Training {tag}"):
         return 1
 
-    run_dir = REPO_ROOT / "reports" / tag
+    run_dir = _find_run_dir(REPO_ROOT / "reports", tag)
+    if run_dir is None:
+        print(f"training produced no run directory reports/{tag}-*", file=sys.stderr)
+        return 1
     checkpoint = next(
         (run_dir / name for name in ("best.pt", "last.pt") if (run_dir / name).is_file()), None
     )
@@ -208,7 +230,7 @@ def main() -> int:
 
     if not _run(
         [PYTHON, str(SCRIPTS / "version_model.py"), "register",
-         "--run", tag, "--level", args.level, "--store", args.store,
+         "--run", run_dir.name, "--level", args.level, "--store", args.store,
          "--note", f"daily community cycle, {waiting} newly approved row(s)"],
         what="Registering the version (and promoting it only if nothing regressed)",
     ):
