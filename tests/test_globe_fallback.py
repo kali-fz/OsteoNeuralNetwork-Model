@@ -196,13 +196,14 @@ class TestGlobeFallback:
         )
 
     def test_detailed_globe_fills_countries_with_activity(self):
-        """The full renderer should colour the country beneath each marker."""
+        """The full renderer should colour the country each marker names."""
         from components.globe import _build_html, _json_for_script
 
         marker = {
             "lat": 55.4,
             "lng": -3.4,
             "label": "United Kingdom",
+            "country": "GB",
             "count": 2,
             "layer": "contributor",
         }
@@ -216,7 +217,9 @@ class TestGlobeFallback:
         )
 
         assert "const activeCountries" in html
-        assert "d3geo.geoContains(feature, [marker.lng, marker.lat])" in html
+        assert "COUNTRY_MAP_IDS[marker.country] === String(feature.id)" in html
+        assert '"GB":"826"' in html
+        assert "geoContains" not in html
         assert "d3geo.geoPath(projection).context(ctx)" in html
         assert "d3geo.geoPath().context(ctx)" not in html
         assert "rgba(46,107,71,0.78)" in html

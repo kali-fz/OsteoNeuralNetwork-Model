@@ -2,7 +2,7 @@
  * ISO 3166-1 alpha-2 -> the country's feature id in countries-110m.json.
  *
  * GENERATED. Regenerate if either the centroid table or the map file changes;
- * tests/globe-countries.test.mjs fails if the two drift apart.
+ * tests/test_globe_country_shapes.py fails if the two drift apart.
  *
  * WHY THIS EXISTS
  * ---------------
