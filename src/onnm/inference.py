@@ -390,10 +390,11 @@ def default_checkpoint(reports_dir: str | Path = "reports") -> Path | None:
 class RadiographClassifier:
     """A loaded model plus the exact transform chain it was trained under.
 
-    Construct once and reuse -- in the app it lives behind ``st.cache_resource``.
-    Building it per rerun would re-register Grad-CAM's forward and backward hooks
-    on a fresh module every time and pay the ROCm kernel-compilation cost on
-    every click.
+    Construct once and reuse -- on the server, ``inference/main.py`` builds one
+    ``ScanService`` (which holds one of these) at import and keeps it for the life
+    of the process. Building it per request would re-register Grad-CAM's forward
+    and backward hooks on a fresh module every time and pay the kernel-compilation
+    cost on every scan.
     """
 
     def __init__(

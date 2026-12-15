@@ -141,7 +141,7 @@ src/                 app-layer modules (not part of the onnm package):
   community.py       authenticated Worker client; submissions, globe, contributors
   community_ui.py    sharing consent, user feedback, and the admin review interface
   geo.py             validates country aggregates and builds coarse globe markers
-  theme.py           shared Streamlit theme and account/uploader component styling
+  theme.py           former Streamlit theme; unreachable, theme.css now hand-maintained
   components/
     globe.py         self-contained canvas globe; no runtime CDN dependency
     charts.py        HTML/SVG charts used by the scanner
