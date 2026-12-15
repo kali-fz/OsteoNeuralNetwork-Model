@@ -46,7 +46,7 @@ import { OPERATOR } from "./terms.js";
  * Dated like the Terms version, and for the same reason: a stored value should
  * say which text a person actually read.
  */
-export const PRIVACY_VERSION = "2026-08-30";
+export const PRIVACY_VERSION = "2026-09-09";
 
 /**
  * Retention. Generated from the same facts as `compliance/ROPA.md` §E.
@@ -104,9 +104,9 @@ const SECTIONS = [
     the analysis takes; and a record of the result, meaning the verdict, the class
     probabilities, the threshold used, and whether the out-of-distribution gate flagged
     it. <strong>The image is not stored unless you tick the sharing box for that
-    image.</strong> If you do tick it, we keep a 256-pixel processed copy, never your
-    original file. Metadata is removed before anything is stored: DICOM headers are
-    stripped and the image is re-encoded without EXIF.
+    image.</strong> If you do tick it we keep a small processed copy rather than your
+    original file, and metadata is removed before anything is stored, so DICOM headers
+    are stripped and the image is re-encoded without EXIF.
     <br /><br />
     <strong>Where you are:</strong> a two-letter country code, once, so the homepage
     map can show which countries have contributed. <strong>We do not store your IP
@@ -132,7 +132,7 @@ const SECTIONS = [
     <strong>To keep a shared image for human review and possible research
     training.</strong> Basis: Article 6(1)(a) and Article 9(2)(a), your explicit
     consent, given separately for each individual image by ticking the sharing box.
-    This is genuinely optional. The scanner works identically if you never tick it.
+    Ticking it is optional and the scanner works the same way if you never do.
     <br /><br />
     <strong>To show country-level contribution counts on the homepage.</strong> Basis:
     Article 6(1)(f), our legitimate interest in showing that the project has reach,
@@ -140,7 +140,8 @@ const SECTIONS = [
     could display.
     <br /><br />
     <strong>To show your name and photo as a contributor.</strong> Basis: Article
-    6(1)(a), consent. Off by default, and reversible whenever you like.
+    6(1)(a), consent, which is off by default and which you can reverse whenever you
+    like.
     <br /><br />
     <strong>To keep the service secure and diagnose faults.</strong> Basis: Article
     6(1)(f), our legitimate interest in the service working and not being abused.`,
@@ -152,9 +153,9 @@ const SECTIONS = [
     write to us. <strong>Withdrawal does not affect processing that already happened
     lawfully</strong>, which is the position Article 7(3) sets out.
     <br /><br />
-    That matters for one specific thing. If a reviewer has already approved an image
-    and a model has already trained on it, we will still delete the stored copy on
-    request, but we cannot reverse what the model learned. No technique exists that
+    That limit matters for one specific thing, which is that if a reviewer has already
+    approved an image and a model has already trained on it, we will still delete the
+    stored copy on request but we cannot reverse what the model learned. No technique exists that
     removes a single image's contribution from a set of trained weights. For the
     continued retention of approved images in the research set, and for that limit on
     erasure, we rely on Article 9(2)(j) and Article 17(3)(d), scientific research,
@@ -166,11 +167,12 @@ const SECTIONS = [
     where accounts and shared images are stored, and the container the model runs in.
     They process it on our instructions under their data processing addendum.
     <br /><br />
-    <strong>Google</strong> provides sign-in. They tell us your email address and an
-    account identifier when you sign in; we tell them nothing about what you scan.
+    <strong>Google</strong> provides sign-in, so they tell us your email address and an
+    account identifier when you sign in, and we tell them nothing about what you scan.
     <br /><br />
-    <strong>One reviewer.</strong> A shared image is shown to a single pinned reviewer
-    account so a human can label it. That is the only person who sees it.
+    <strong>One reviewer, and nobody else.</strong> A shared image is shown to a single
+    pinned reviewer account so that a human can label it, and that account holder is the
+    only person who sees it.
     <br /><br />
     We do not sell your data, we do not share it for advertising, and we do not pass it
     to anyone else except where the law requires it, or where content appears to be
@@ -194,8 +196,8 @@ const SECTIONS = [
     heading: "9. How we protect it",
     body: `Sharing is off by default and asked for every image, and an image that
     arrives without that flag is discarded rather than stored, so a bug in the website
-    cannot quietly retain something you did not offer. Images are downscaled to 256
-    pixels and stripped of metadata before storage. Sessions use a signed, host-scoped,
+    cannot quietly retain something you did not offer. Images are downscaled and
+    stripped of metadata before storage, and sessions use a signed, host-scoped,
     HTTP-only cookie. Access to the review queue is restricted to one account and needs
     a separate key that the website itself does not hold. Every database query is
     parameterised, and the database rejects contradictory review decisions at the
@@ -219,8 +221,9 @@ const SECTIONS = [
     <a href="mailto:__OPERATOR_CONTACT__">__OPERATOR_CONTACT__</a>. <strong>We will
     respond within one month.</strong>
     <br /><br />
-    Two honest limits. Erasure of an approved image is limited as described in section
-    5: we delete the stored copy but cannot untrain a model. And if someone asks about
+    There are two limits worth stating honestly. Erasure of an approved image is
+    limited as described in section 5, so we delete the stored copy but cannot untrain
+    a model, and if someone asks about
     a patient depicted in an image that another person uploaded, we usually cannot
     identify who that is, because we deliberately hold nothing that would let us; in
     that situation Article 11 applies and we may need identifying information before we
@@ -237,8 +240,8 @@ const SECTIONS = [
   },
   {
     heading: "12. Children",
-    body: `ONNM is for adults. <strong>You must be 18 or over to use it</strong>, and we
-    do not knowingly collect data from children. If you believe a child has created an
+    body: `ONNM is built for adults, so <strong>you must be 18 or over to use
+    it</strong>, and we do not knowingly collect data from children. If you believe a child has created an
     account, tell us and we will delete it.`,
   },
   {

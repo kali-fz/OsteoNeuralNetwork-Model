@@ -147,7 +147,7 @@ export async function renderProfile(main, state) {
   const rows = payload?.submissions || [];
   if (!rows.length) {
     host.innerHTML = `<p class="onnm-muted">
-      You have not scanned anything yet. Scans you run will be listed here.
+      You have not scanned anything yet, and any scan you run will be listed here.
     </p>`;
     return null;
   }

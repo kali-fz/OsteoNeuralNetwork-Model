@@ -21,7 +21,7 @@ import { signSession, verifySession } from "./session.js";
  * bundle can send an old string, and honouring it would let a client choose what
  * it is deemed to have agreed to.
  */
-export const TERMS_VERSION = "2026-08-30";
+export const TERMS_VERSION = "2026-09-09";
 
 /**
  * The oldest acceptance still worth anything.
@@ -39,6 +39,16 @@ export const TERMS_VERSION = "2026-08-30";
  * Set to 2026-08-30 because that revision added a minimum age, an indemnity, a
  * prohibited-use section and a governing law clause. Consent to the previous text
  * is not consent to those.
+ *
+ * It stays at 2026-08-30 across the 2026-09-09 revision on purpose. That revision
+ * was a writing pass and nothing else: it corrected section 2, which still said the
+ * scanner returns "a heat map showing which part of the image influenced the
+ * result" after the lesion head replaced Grad-CAM on 2026-09-04, dropped the stored
+ * image's pixel dimension from section 7 because it is a number no reader can act
+ * on, and rewrote several sentence fragments as full sentences. No obligation,
+ * permission, basis or retention period moved. Re-prompting every account to agree
+ * to identical duties would spend the one moment of attention this gate gets on a
+ * document nobody needed to re-read.
  */
 export const TERMS_MATERIAL_SINCE = "2026-08-30";
 

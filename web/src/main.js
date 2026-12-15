@@ -200,7 +200,7 @@ function renderHeader(session) {
         <span>${accountName}</span>
       </a>
       <button class="onnm-site-navlink onnm-site-linkbutton" type="button" data-signout>Sign out</button>`
-    : `<a class="onnm-btn onnm-btn-cream" href="${signInHref()}" data-link>Sign in with Google</a>`;
+    : `<a class="onnm-btn" href="${signInHref()}" data-link>Sign in with Google</a>`;
 
   return `
     <header class="onnm-header">
@@ -322,7 +322,7 @@ async function render() {
          <p class="onnm-muted">
            Scans are saved to your account, so this page needs you signed in.
          </p>
-         <p><a class="onnm-btn onnm-btn-cream" href="${signInHref()}" data-link>Sign in with Google</a></p>
+         <p><a class="onnm-btn onnm-btn-primary" href="${signInHref()}" data-link>Sign in with Google</a></p>
        </section>`,
     );
     focusRouteMain();

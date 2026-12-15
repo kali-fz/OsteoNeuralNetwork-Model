@@ -178,7 +178,8 @@ function renderResult(result, threshold) {
               ? `<img class="onnm-overlay" alt="${escapeHtml(overlayAlt(result.overlay))}"
                       src="data:image/png;base64,${result.overlay.png_b64}" />
                  <p class="onnm-caption">${overlayCaption(result.overlay)}</p>`
-              : `<p class="onnm-muted">No heat map was produced for this image.</p>`
+              : `<p class="onnm-muted">No map was produced for this image, so there is
+                nothing to show over the radiograph.</p>`
           }
         </div>
         <div>
@@ -226,9 +227,9 @@ export async function renderScanner(main) {
       <label class="onnm-consent">
         <input type="checkbox" id="consent" />
         <span>
-          Share this image to help improve the model. Off by default. Only the
-          256-pixel processed image is stored, never the original file or its
-          metadata, and sharing is asked per image rather than once.
+          Share this image to help improve the model. This is off by default, and if
+          you tick it we keep a small processed copy rather than your original file or
+          its metadata, and you are asked again for every image rather than once.
           <strong>By ticking this I confirm I have the right to share this image,
           and that it shows no visible name, hospital number or other
           identifier.</strong>

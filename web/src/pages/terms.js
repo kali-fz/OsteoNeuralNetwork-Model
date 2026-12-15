@@ -59,7 +59,7 @@ import { navigate } from "../main.js";
  * changing this, and the stored version is what a future re-consent prompt would
  * compare against.
  */
-export const TERMS_VERSION = "2026-08-30";
+export const TERMS_VERSION = "2026-09-09";
 
 /**
  * Who the counterparty is.
@@ -113,9 +113,9 @@ const SECTIONS = [
   },
   {
     heading: "2. What ONNM is, and what it is not",
-    body: `ONNM is free, open-source research software. It accepts a bone radiograph
-    and returns an experimental classification, a calibrated probability for each
-    class, and a heat map showing which part of the image influenced the result.
+    body: `ONNM is free, open-source research software, and it accepts a bone radiograph
+    and returns an experimental classification, a calibrated probability for each class,
+    and a map drawn over the radiograph marking where it thinks a lesion is.
     <strong>It is an unvalidated research prototype, not a medical device and not a
     clinical service.</strong> It holds no FDA, CE or MHRA clearance and has not been
     clinically validated. Access may be changed, suspended or withdrawn at any time.`,
@@ -172,9 +172,9 @@ const SECTIONS = [
     heading: "7. What is stored, and only if you ask for it",
     body: `Sharing is off by default and is asked separately for every image, because
     agreeing once says nothing about the next file you open. If you do not tick the
-    box, your image is analysed and never written down. If you do, a
-    <strong>256-pixel processed copy</strong> is stored for human review, never your
-    original file and never its metadata. Either way a record of the scan and its
+    box then your image is analysed and never written down, and if you do then a
+    <strong>small processed copy</strong> is stored for human review rather than your
+    original file or its metadata. Either way a record of the scan and its
     result is kept against your account so your history can be shown. The
     <a href="/privacy" data-link>Privacy notice</a> sets out how long each of these is
     kept and on what lawful basis.`,
@@ -196,8 +196,9 @@ const SECTIONS = [
   },
   {
     heading: "9. Who sees a shared image",
-    body: `Three parties: you, the single reviewer account that assigns its label, and
-    the model it is used to train. Beyond those, the only others who hold your image
+    body: `Three parties meet a shared image, which are you, the single reviewer account
+    that assigns its label, and the model it is used to train. Beyond those, the only
+    others who hold your image
     are the infrastructure providers who store and process it on our instructions, who
     are named in the <a href="/privacy" data-link>Privacy notice</a>. Shared images are
     not published, sold, or passed to anyone else. If a reviewer rejects an upload, the
@@ -205,10 +206,10 @@ const SECTIONS = [
   },
   {
     heading: "10. Your account, and how it can end",
-    body: `Accounts are created through Google Sign-In. ONNM never receives your
+    body: `Accounts are created through Google Sign-In, and ONNM never receives your
     Google password. Your email address and Google account identifier link scans to
-    your account; your name and photo are not shown publicly unless you choose to
-    appear as a contributor. Keep access to your Google account secure.
+    your account, and your name and photo are not shown publicly unless you choose to
+    appear as a contributor, so please keep access to your Google account secure.
     <br /><br />
     <strong>You can close your account at any time</strong> by asking us at
     <a href="mailto:${OPERATOR.contact}">${OPERATOR.contact}</a>. We will delete your
@@ -231,8 +232,9 @@ const SECTIONS = [
     both non-commercial and no-derivatives, which restricts what may be redistributed;
     the datasets and their licences are listed in the repository's model card.
     <br /><br />
-    Uploading an image does not transfer ownership of it. It stays yours. If you ticked
-    the sharing box for that image, you grant us a non-exclusive, worldwide,
+    Uploading an image does not transfer ownership of it, so the image stays yours, and
+    if you ticked the sharing box for that image then you grant us a non-exclusive,
+    worldwide,
     royalty-free licence to store, process and use a de-identified copy for the research
     purposes described in these Terms, and for no other purpose.`,
   },
