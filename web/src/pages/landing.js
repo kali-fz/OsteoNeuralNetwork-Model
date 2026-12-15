@@ -156,6 +156,11 @@ export async function renderLanding(main, state) {
           inconclusive result is not a quiet all-clear. Nothing you upload is stored
           or shared unless you tick the box for that particular image.
         </p>
+        <p>
+          <strong>Lesion map.</strong> As well as scoring an X-ray, the scanner draws
+          where it thinks the lesion is, using a part of the network that was trained
+          on lesion outlines a person drew by hand.
+        </p>
       </div>
       <p class="onnm-metric-warning">
         Every result needs a qualified clinician to read it, because this prototype has
