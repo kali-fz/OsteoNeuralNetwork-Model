@@ -44,3 +44,11 @@ def test_bare_tag_folder_still_accepted(tmp_path: Path) -> None:
     tag = "community-20261215-232713"
     (tmp_path / tag).mkdir()
     assert _find_run_dir(tmp_path, tag) == tmp_path / tag
+
+
+def test_warning_exit_counts_as_success_only_when_allowed() -> None:
+    from daily_cycle import _run
+
+    command = [sys.executable, "-c", "raise SystemExit(2)"]
+    assert _run(command, what="warns", warn_codes=(2,)) is True
+    assert _run(command, what="fails") is False

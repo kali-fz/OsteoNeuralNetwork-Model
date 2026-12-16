@@ -63,12 +63,32 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 PYTHON = sys.executable
 SCRIPTS = REPO_ROOT / "scripts"
 
+#: The config every step of one cycle runs under. Training, calibration and
+#: evaluation must agree: calibrate.py alone falls back to base.yaml's policy
+#: (a 0.50 specificity floor) instead of full_run's 0.80, which is what v2.0.0
+#: was calibrated with, so its test scores would not be comparable.
+CONFIG_OVERRIDES = [
+    "--override", "configs/densenet121_3class.yaml",
+    "--override", "configs/full_run.yaml",
+]
 
-def _run(command: list[str], *, what: str) -> bool:
-    """Run one pipeline step, streaming its output. Returns success."""
+#: calibrate.py exits 2 when it prints an operating-point warning. v2.0.0 was
+#: promoted with the same warning, and the regression guard in
+#: version_model.py still decides promotion, so 2 is reported, not fatal.
+CALIBRATE_WARNING_EXIT = 2
+
+
+def _run(command: list[str], *, what: str, warn_codes: tuple[int, ...] = ()) -> bool:
+    """Run one pipeline step, streaming its output. Returns success.
+
+    An exit code in ``warn_codes`` is reported as a warning and counts as success.
+    """
     print(f"\n{'=' * 72}\n{what}\n{'=' * 72}")
     print("  " + " ".join(str(part) for part in command) + "\n")
     finished = subprocess.run(command, cwd=REPO_ROOT, check=False)  # noqa: S603
+    if finished.returncode in warn_codes:
+        print(f"\n{what} finished with warnings (exit {finished.returncode}); continuing.")
+        return True
     if finished.returncode != 0:
         print(f"\n{what} failed (exit {finished.returncode}).", file=sys.stderr)
         return False
@@ -193,12 +213,7 @@ def main() -> int:
     # used to be here ran make_splits.py without --force, which refuses to
     # overwrite and so never did anything.
 
-    train_command = [
-        PYTHON, str(SCRIPTS / "train.py"),
-        "--override", "configs/densenet121_3class.yaml",
-        "--override", "configs/full_run.yaml",
-        "--tag", tag,
-    ]
+    train_command = [PYTHON, str(SCRIPTS / "train.py"), *CONFIG_OVERRIDES, "--tag", tag]
     if args.epochs is not None:
         train_command += ["--epochs", str(args.epochs)]
     if not _run(train_command, what=f"Training {tag}"):
@@ -216,14 +231,16 @@ def main() -> int:
         return 1
 
     if not _run(
-        [PYTHON, str(SCRIPTS / "calibrate.py"), "--checkpoint", str(checkpoint), "--sweep"],
+        [PYTHON, str(SCRIPTS / "calibrate.py"), *CONFIG_OVERRIDES,
+         "--checkpoint", str(checkpoint), "--sweep"],
         what="Calibrating on validation",
+        warn_codes=(CALIBRATE_WARNING_EXIT,),
     ):
         return 1
 
     if not _run(
-        [PYTHON, str(SCRIPTS / "evaluate.py"), "--checkpoint", str(checkpoint),
-         "--split", "test"],
+        [PYTHON, str(SCRIPTS / "evaluate.py"), *CONFIG_OVERRIDES,
+         "--checkpoint", str(checkpoint), "--split", "test"],
         what="Evaluating on the held-out test split",
     ):
         return 1
